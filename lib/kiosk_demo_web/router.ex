@@ -8,6 +8,7 @@ defmodule KioskDemoWeb.Router do
     plug :put_root_layout, html: {KioskDemoWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug KioskDemoWeb.Plugs.ContentSecurityPolicy
   end
 
   pipeline :api do
@@ -35,6 +36,8 @@ defmodule KioskDemoWeb.Router do
   scope "/dev" do
     pipe_through :browser
 
-    live_dashboard "/dashboard", metrics: KioskDemoWeb.Telemetry
+    live_dashboard "/dashboard",
+      metrics: KioskDemoWeb.Telemetry,
+      csp_nonce_assign_key: :csp_nonce
   end
 end

@@ -44,7 +44,7 @@ defmodule KioskDemoWeb.Layouts do
       </div>
 
       <div class="flex-none flex items-center gap-4">
-        <button onclick="location.href='/'" aria-label="Home" class="btn btn-ghost btn-square">
+        <a href="/" aria-label="Home" class="btn btn-ghost btn-square">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             class="h-5 w-5"
@@ -54,7 +54,7 @@ defmodule KioskDemoWeb.Layouts do
           >
             <path d="M10.707 1.707a1 1 0 0 0-1.414 0l-7 7A1 1 0 0 0 2.293 10H3v6a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-3h2v3a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-6h.707a1 1 0 0 0 .707-1.707l-7-7z" />
           </svg>
-        </button>
+        </a>
 
         <.theme_toggle />
       </div>

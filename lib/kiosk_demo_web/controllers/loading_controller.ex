@@ -8,7 +8,7 @@ defmodule KioskDemoWeb.LoadingController do
     if safe?(next) do
       conn
       |> put_resp_content_type("text/html")
-      |> send_resp(200, render_html(next))
+      |> send_resp(200, render_html(next, conn.assigns.csp_nonce))
     else
       send_resp(conn, 400, "invalid `next` URL")
     end
@@ -25,7 +25,7 @@ defmodule KioskDemoWeb.LoadingController do
 
   # `next` comes from the outside. It's only used as an escaped attribute and never
   # becomes part of the script.
-  defp render_html(next) do
+  defp render_html(next, nonce) do
     """
     <!doctype html>
     <html>
@@ -41,7 +41,7 @@ defmodule KioskDemoWeb.LoadingController do
     </head>
     <body data-next="#{Plug.HTML.html_escape(next)}">
       <div class="label">Loading…</div>
-      <script>
+      <script nonce="#{nonce}">
         window.addEventListener('load', function() {
           requestAnimationFrame(function() {
             window.location.replace(document.body.dataset.next);
