@@ -9,7 +9,14 @@ defmodule KioskDemo.Cog do
   `quit`.
 
   See `cogctl(1)` and the source at `launcher/cogctl.c` in the Cog repo.
+
+  Each call runs in its own process, see `KioskDemo.Isolated`. The `:dbus` library links
+  its connection to every process that uses it, and the connection crashes when a call
+  fails because D-Bus isn't running or Cog isn't ready yet. That would stop the caller and
+  everything that made a call before it.
   """
+
+  alias KioskDemo.Isolated
 
   require Record
 
@@ -48,7 +55,13 @@ defmodule KioskDemo.Cog do
   # alive across calls. Releasing the object stops the service, which then
   # leaves a stale pid in dbus_bus_reg's cache for the next call.
   defp call(iface_name, method_name, args) do
-    with {:ok, bus} <- :dbus_bus_reg.get_bus(:session),
+    Isolated.run(fn -> call_in_this_process(iface_name, method_name, args) end)
+  end
+
+  defp call_in_this_process(iface_name, method_name, args) do
+    # The library's supervisor gives up after several failed calls in a short time
+    with {:ok, _started} <- Application.ensure_all_started(:dbus),
+         {:ok, bus} <- :dbus_bus_reg.get_bus(:session),
          {:ok, service} <- :dbus_bus.get_service(bus, @service),
          {:ok, proxy} <- :dbus_remote_service.get_object(service, @path) do
       normalize(:dbus_proxy.call(proxy, iface_name, method_name, args))
