@@ -1,0 +1,144 @@
+<!--
+  SPDX-FileCopyrightText: None
+  SPDX-License-Identifier: CC0-1.0
+-->
+# History
+
+How this fork developed from [kiosk_demo](https://github.com/nerves-web-kiosk/kiosk_demo)
+v0.5.2, newest step first. Each entry explains what changed, why, how it was checked, and
+where to read more.
+
+[CHANGELOG.md](CHANGELOG.md) is the original project's list of releases.
+
+## Taking changes into the original project
+
+Each code commit does one thing, includes its tests, and can be cherry-picked to the original
+v0.5.2. If it needs another commit, its message says which one. Changes to this file and to the
+README are in commits of their own, so they don't get in the way. Security fixes come first
+and don't depend on anything.
+
+The titles below are the titles of the commits. To find one:
+
+```sh
+git log --oneline --grep='Fix script injection'
+```
+
+## Check the kiosk in QEMU
+
+**What changed.** `mix test --only qemu` starts the real firmware in a virtual machine, opens
+two pages, and checks that the screen shows them. It keeps screenshots in `_build/qemu_test`.
+`mix test` leaves this out, because it needs firmware and QEMU.
+
+**Why.** Problems with the display used to need a person, a Raspberry Pi and a cable. Most of
+the next steps change how pages get to the screen.
+
+**How it was checked.** It takes about 10 seconds on a Raspberry Pi 5. When the second page was
+replaced with the first one, the test failed as it should.
+
+**Limits.** QEMU has a different graphics card, so a Raspberry Pi can still behave
+differently. It has no WiFi, and nobody can unplug its display.
+
+**What didn't work.**
+
+- The boot loader of the QEMU system stops with `Linux kernel header magic isn't ARM\x64` when
+  KVM is used on a Raspberry Pi 5. It probably reads old data from memory, but that wasn't
+  investigated. The test starts the kernel directly.
+- QEMU's `screendump` command answers `no surface` when the graphics card draws the picture.
+  The test looks at the screen through VNC.
+
+**References**
+
+- [kiosk_system_qemu_aarch64](https://github.com/nerves-web-kiosk/kiosk_system_qemu_aarch64):
+  the Nerves system for QEMU. Its `mix nerves.gen.qemu` was the start for the options used here.
+- [QEMU's virt machine](https://www.qemu.org/docs/master/system/arm/virt.html): the simulated
+  computer.
+- [The Remote Framebuffer Protocol, RFC 6143](https://www.rfc-editor.org/rfc/rfc6143): what VNC
+  sends. `KioskDemo.QEMU.Screen` has the small part that's needed for a picture.
+
+## Run tests in CI
+
+**What changed.** Tests cover the home page and the GPIO page. CI runs them,
+and also fails if compiling shows a warning.
+
+**Why.** There were four tests, all for error pages, and CI didn't run them. The next steps
+change how pages are opened, so mistakes have to be noticed.
+
+**How it was checked.** The tests pass, also when this commit is applied to the original on its
+own. An unused alias gave a warning when compiling for a computer. It's gone.
+
+**Good to know.** The configuration for tests selects simulated GPIOs, so tests can't touch real
+pins when they run on a Raspberry Pi.
+
+**References**
+
+- [Testing LiveViews](https://hexdocs.pm/phoenix_live_view/Phoenix.LiveViewTest.html): how the
+  tests open a page without a browser.
+- [Circuits.GPIO](https://hexdocs.pm/circuits_gpio/readme.html): the section about testing
+  describes the simulated GPIOs, which are wired in pairs.
+
+## Return an error when the browser can't be reached
+
+**What changed.** `KioskDemo.home/0`, `KioskDemo.change_url/1` and similar functions return
+`{:error, reason}` when D-Bus isn't running or Cog isn't ready.
+
+**Why.** They stopped the process that called them, such as an SSH session. The `:dbus` library
+links its connection to every process that uses it, and the connection crashes when a call
+fails. Each call now runs in a process of its own. The library's supervisor also gives up after
+several failed calls. It's started again now.
+
+**How it was checked.** Two tests without D-Bus failed before and pass now. In QEMU, an SSH
+session that called `KioskDemo.home/0` without D-Bus ended before the next line, and now it
+continues. That test is a separate commit, "Check in QEMU that SSH sessions survive a missing
+browser", because it needs the QEMU check too.
+
+**References**
+
+- [Links between processes](https://www.erlang.org/doc/system/ref_man_processes.html#links):
+  why a crash in one process stops another.
+- [spawn_monitor](https://www.erlang.org/doc/apps/erts/erlang.html#spawn_monitor/1): how to
+  notice a crash without being stopped by it.
+- [erlang-dbus](https://github.com/lizenn/erlang-dbus): the library.
+
+## Fix script injection in the loading page
+
+**What changed.** The address of the next page is an escaped HTML attribute now, and not part
+of the page's script. Addresses without a host, such as `https://`, are refused.
+
+**Why.** `/loading?next=https://x/</script><script>alert(1)</script>` added its own script to
+the page. JSON encoding made the address a valid JavaScript string, but a browser looks for
+`</script>` before it reads any JavaScript. Everyone on the network can open this page.
+
+**How it was checked.** Two tests with such addresses failed before and pass now. In QEMU, the
+loading page still leads to the next page.
+
+**Good to know.** The page still forwards to any `http` or `https` address, because
+`KioskDemo.change_url/1` needs that.
+
+**References**
+
+- [OWASP: Cross-site scripting](https://owasp.org/www-community/attacks/xss/): what an attacker
+  can do with an injected script.
+- [OWASP: Preventing it](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html):
+  why data belongs in quoted attributes and not in scripts.
+- [Restrictions for script elements](https://html.spec.whatwg.org/multipage/scripting.html#restrictions-for-contents-of-script-elements):
+  the part of the HTML standard that makes `</script>` inside a string dangerous.
+
+## Explain what this fork is for
+
+**What changed.** There's a new README. The original one is now
+[README.orig.md](README.orig.md).
+
+**Why.** This fork has a different purpose. The original stopped using Wayland to become
+faster, and this fork brings it back as a choice, because a mouse doesn't work without it.
+
+**How it was checked.** The original v0.5.2 firmware ran in QEMU. A click on "Open GPIO
+Control" did nothing, and there was no pointer. After starting Weston by hand, and Cog inside
+it, the same click opened the page.
+
+**References**
+
+- [Use Cog's DRM backend for performance](https://github.com/nerves-web-kiosk/kiosk_demo/issues/55):
+  why the original stopped using Weston. One page went from 35 to 57 frames per second.
+- [Have cog render directly to DRM](https://github.com/nerves-web-kiosk/kiosk_demo/pull/58):
+  the change itself, which shows what has to come back.
+- [Cog](https://igalia.github.io/cog/): the browser, and the ways it can reach a display.

@@ -2,93 +2,87 @@
   SPDX-FileCopyrightText: None
   SPDX-License-Identifier: CC0-1.0
 -->
-# KioskDemo
+# Nerves Kiosk Demo for Wayland
 
-[![CircleCI](https://dl.circleci.com/status-badge/img/gh/nerves-web-kiosk/kiosk_demo/tree/main.svg?style=svg)](https://dl.circleci.com/status-badge/redirect/gh/nerves-web-kiosk/kiosk_demo/tree/main)
-[![REUSE status](https://api.reuse.software/badge/github.com/nerves-web-kiosk/kiosk_demo)](https://api.reuse.software/info/github.com/nerves-web-kiosk/kiosk_demo)
+Turn a Raspberry Pi into a full-screen web kiosk that you can use with a mouse.
 
-This is the example kiosk application for the following Nerves kiosk systems:
+This is a fork of [kiosk_demo](https://github.com/nerves-web-kiosk/kiosk_demo), the
+example application of the [Nerves Web Kiosk](https://github.com/nerves-web-kiosk)
+project. The original instructions are in [README.orig.md](README.orig.md).
 
-- [kiosk_system_rpi4](https://github.com/nerves-web-kiosk/kiosk_system_rpi4)
-- [kiosk_system_rpi5](https://github.com/nerves-web-kiosk/kiosk_system_rpi5)
+## Why this fork exists
 
-It runs a Phoenix LiveView web application full-screen on a Raspberry Pi using
-the Cog browser rendered directly to DRM. The home screen shows system
-information, IP addresses, and links to a GPIO control page and Phoenix
-LiveDashboard.
+The original draws web pages directly to the display. That's fast, and it's a good choice
+for touchscreens and for displays that nobody touches. But there's no mouse pointer, and
+clicks do nothing.
 
-## Getting started with Nerves Burner
+This fork has two goals:
 
-The quickest way to try this out is with [Nerves
-Burner](https://github.com/nerves-project/nerves_burner). This downloads a
-pre-built firmware image and writes it to a MicroSD card without needing to
-compile anything.
+1. **Mouse support.** Run the browser inside [Weston](https://wayland.pages.freedesktop.org/weston/),
+   a Wayland compositor. Drawing directly stays available as an option.
+2. **A kiosk without programming.** Choose the web page and the WiFi network when you write
+   the MicroSD card.
 
-1. [Install Elixir](https://elixir-lang.org/install.html)
-2. Download Nerves Burner:
+It's built in small steps that the original project can take one by one.
+[HISTORY.md](HISTORY.md) explains every step, with links to the background.
 
-   ```sh
-   curl -L -o nerves_burner https://github.com/nerves-project/nerves_burner/releases/latest/download/nerves_burner
-   chmod +x nerves_burner
-   ```
+## What works today
 
-3. Run it and follow the prompts to select Kiosk Demo, your target, and MicroSD
-   card:
+| Feature | Status |
+|---|---|
+| Everything that the original does | Works |
+| WiFi network chosen when writing the MicroSD card | Works, from the original |
+| Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Planned |
+| Mouse support with Wayland | Planned |
+| Secure defaults for public places | Planned |
 
-   ```sh
-   ./nerves_burner
-   ```
+**Until the last row is done, don't connect this to a network that you don't trust.** The SSH
+password is public, and anyone on the network can open the kiosk's pages.
 
-Installing [fwup](https://github.com/fwup-home/fwup#installing) is recommended
-for writing the MicroSD card. On macOS, run `brew install fwup`. If fwup isn't
-available, Nerves Burner will provide alternative instructions.
+## How to use it
 
-## Building from source
-
-If you'd like to customize the application or build from source:
+You need a Raspberry Pi 4, 400 or 5, a MicroSD card, and a computer with the
+[Nerves tools](https://nerves.hexdocs.pm/installation.html). The versions of Erlang and
+Elixir are in `.tool-versions`.
 
 ```sh
-git clone https://github.com/nerves-web-kiosk/kiosk_demo.git
-cd kiosk_demo
+git clone https://github.com/GoldenGarage/nerves_kiosk_demo_wayland.git
+cd nerves_kiosk_demo_wayland
 export MIX_TARGET=rpi4  # or rpi5
+export MIX_ENV=prod
 mix setup
 mix firmware
-mix burn
+NERVES_WIFI_SSID='network' NERVES_WIFI_PASSPHRASE='passphrase' mix burn
 ```
 
-If you want WiFi credentials to be written to the MicroSD card, initialize the
-MicroSD card like this instead:
+`mix burn` erases the card, so check which one it asks about. The WiFi settings are only
+written to the card. They don't become part of the firmware file.
+
+Then put the card into the Raspberry Pi, connect a display and turn it on.
+
+To try the web pages on your computer, run `mix setup` and `mix phx.server` without
+`MIX_TARGET`, and open <http://localhost:4000>.
+
+## Testing
+
+`mix test` checks the parts that run on any computer.
+
+The firmware can also be tested without a Raspberry Pi to try it on. This starts it in a
+virtual machine and looks at the screen:
 
 ```sh
-NERVES_WIFI_SSID='access_point' NERVES_WIFI_PASSPHRASE='passphrase' mix burn
+MIX_TARGET=qemu_aarch64 MIX_ENV=prod mix do deps.get + assets.build + firmware
+mix test --only qemu
 ```
 
-You can still change the WiFi credentials at runtime using
-`VintageNetWiFi.quick_configure/2`, but this helps when you don't have an easy
-alternative way of accessing the device to configure WiFi.
-
-Then:
-
-1. Insert the MicroSD into your Raspberry Pi 4 or 5
-2. Connect your Pi to a display
-3. Boot it!
-
-## SSH access
-
-Connect over SSH to control the kiosk from the IEx console:
+It needs 64-bit ARM Linux, for example on a Raspberry Pi 5, with QEMU and `fwup`. On Debian:
 
 ```sh
-ssh kiosk@nerves-xxxx.local  # password: "kiosk"
+sudo apt install qemu-system-arm qemu-system-gui qemu-system-modules-opengl unzip
+sudo usermod -aG kvm,render "$USER"  # then log in again
 ```
 
-## Host development
+## License
 
-You can run the Phoenix web app locally for development without hardware:
-
-```sh
-mix setup
-mix phx.server
-```
-
-Then visit <http://localhost:4000>. Hardware-specific features like GPIO will not
-be functional on the host.
+[CC0-1.0](LICENSES/CC0-1.0.txt), like the original. A few files from other projects have
+their own licenses, see `REUSE.toml`.
