@@ -39,6 +39,27 @@ defmodule KioskDemo.QEMUTest do
     end)
   end
 
+  test "an SSH session survives when the browser can't be reached", %{vm: vm} do
+    output =
+      QEMU.run_code!(vm, """
+      :ok = Supervisor.terminate_child(KioskDemo.KioskSupervisor, :dbus)
+      IO.inspect(KioskDemo.home(), label: "home")
+      Process.sleep(500)
+      IO.puts("still here")
+      """)
+
+    # Cog has to connect to the new bus
+    QEMU.run_code!(vm, """
+    :ok = Supervisor.terminate_child(KioskDemo.KioskSupervisor, :cog)
+    {:ok, _} = Supervisor.restart_child(KioskDemo.KioskSupervisor, :dbus)
+    {:ok, _} = Supervisor.restart_child(KioskDemo.KioskSupervisor, :cog)
+    """)
+
+    wait_for_browser(vm)
+    assert output =~ "home: {:error,"
+    assert output =~ "still here"
+  end
+
   defp wait_for_browser(vm) do
     QEMU.wait_until!(vm, "the browser", fn ->
       QEMU.run_code!(vm, "IO.inspect(KioskDemo.Cog.ping())") =~ ":ok"
