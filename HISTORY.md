@@ -23,6 +23,64 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Add a Content Security Policy
+
+**What changed.** The browser refuses scripts that aren't part of the application. A script in a
+template needs `nonce={@csp_nonce}`, and attributes such as `onclick` don't work any more.
+
+**Why.** It's a second barrier. If a page has a mistake like the one in the loading page, a
+foreign script still doesn't run.
+
+**How it was checked.** Tests look for scripts without the nonce on every page. In QEMU, the home
+page, the GPIO page and LiveDashboard work with the policy.
+
+**Limits.** Styles in templates are still allowed, because LiveDashboard uses them. The policy
+only covers this application's pages, not outside websites.
+
+**References**
+
+- [MDN: Content Security Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP):
+  how the policy and the nonce work.
+- [LiveDashboard's router](https://phoenix-live-dashboard.hexdocs.pm/Phoenix.LiveDashboard.Router.html):
+  `csp_nonce_assign_key` gives it the nonce.
+
+## Create the secret key on each device
+
+**What changed.** A device creates its own `secret_key_base` when it starts for the first time,
+and keeps it in `/data/kiosk_demo`.
+
+**Why.** All devices used the key from the public repository. It signs session cookies and
+LiveView's tokens, so everyone could forge them.
+
+**How it was checked.** In QEMU, the web server used the key from the file, only its owner could
+read the file, and the key was the same after a reboot. If the key can't be stored, the device
+logs an error and uses a temporary one.
+
+**Good to know.** `config/runtime.exs` can't do this, because it runs before Nerves has mounted
+the data partition.
+
+**References**
+
+- [Phoenix: Handling secrets](https://phoenix.hexdocs.pm/deployment.html#handling-of-your-application-secrets):
+  why the key doesn't belong in the source code.
+
+## Validate GPIO events
+
+**What changed.** The GPIO page looks up directions, pull modes and values in fixed lists, and
+ignores everything else.
+
+**Why.** It converted what the browser sent with `String.to_atom/1`. Erlang never frees atoms and
+stops when there are too many, so anyone who can open the page could stop the device. Other
+unexpected values crashed the page.
+
+**How it was checked.** Eight tests with unexpected values failed before and pass now. One of them
+checks that no atom is created.
+
+**References**
+
+- [Erlang's system limits](https://www.erlang.org/doc/system/system_limits.html): there can be
+  1,048,576 atoms by default.
+
 ## Check the kiosk in QEMU
 
 **What changed.** `mix test --only qemu` starts the real firmware in a virtual machine, opens
