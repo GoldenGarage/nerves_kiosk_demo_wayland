@@ -38,12 +38,13 @@ It's built in small steps that the original project can take one by one.
 | Display moved to the other HDMI port | Works on a Raspberry Pi 400. The kiosk starts again with its first page |
 | 1920x1080 on 4K displays | Not tried on a 4K display yet |
 | SSH password chosen when writing the MicroSD card (`NERVES_KIOSK_PASSWORD`) | Works in QEMU and on a Raspberry Pi 400 |
+| SSH key chosen when writing the MicroSD card (`NERVES_KIOSK_SSH_KEY`) | Works in QEMU and on a Raspberry Pi 400 |
 | Developer pages off, unless they're turned on (`NERVES_KIOSK_DEV_PAGES`) | Works in QEMU and on a Raspberry Pi 400 |
 | No connections from other Erlang nodes, unless they're turned on (`NERVES_KIOSK_DISTRIBUTION`) | Works in QEMU and on a Raspberry Pi 400 |
 | Pages only on the kiosk itself, unless the network is allowed (`NERVES_KIOSK_LAN_ACCESS`) | Works in QEMU and on a Raspberry Pi 400 |
 
-**Choose your own SSH password before you connect this to a network that you don't trust.** Without
-one, anyone on the network can control the device with the password `kiosk`.
+**Choose an SSH key or your own password before you connect this to a network that you don't trust.**
+Without one, anyone on the network can control the device with the password `kiosk`.
 
 ## How to use it
 
@@ -61,7 +62,7 @@ mix firmware
 
 export NERVES_WIFI_SSID='network' NERVES_WIFI_PASSPHRASE='passphrase'
 export NERVES_KIOSK_URL='https://example.com/'
-export NERVES_KIOSK_PASSWORD='a password of your own'
+export NERVES_KIOSK_SSH_KEY="$(cat ~/.ssh/id_ed25519.pub)"
 mix burn
 ```
 
@@ -71,8 +72,14 @@ outside page opens as soon as the device can reach it.
 For a touchscreen, or a display that nobody touches, `export NERVES_KIOSK_PLATFORM=drm` before
 `mix burn` draws directly to the display. That's faster, but the mouse doesn't work.
 
-Without `NERVES_KIOSK_PASSWORD`, the password for SSH is `kiosk`, which everyone knows. Yours is
-stored on the card in plain text, like the WiFi passphrase, so don't reuse an important one.
+`NERVES_KIOSK_SSH_KEY` is your *public* key, the file that ends in `.pub`. No password works then, so
+only the owner of the key can log in. To allow several keys, put each one on its own line. If you
+don't have a key, `ssh-keygen -t ed25519` creates one. If the key has a mistake, nobody can log in, and
+you have to write the card again.
+
+If you prefer a password, `export NERVES_KIOSK_PASSWORD='a password of your own'`. It's stored on the
+card in plain text, like the WiFi passphrase, so don't reuse an important one. If you choose both, both
+work. If you choose neither, the password is `kiosk`, which everyone knows.
 
 LiveDashboard and the GPIO page are turned off, because they control the device. To try them,
 `export NERVES_KIOSK_DEV_PAGES=true` before `mix burn`.

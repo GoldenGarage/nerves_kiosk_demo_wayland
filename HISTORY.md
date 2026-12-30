@@ -23,6 +23,37 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Choose an SSH key in "mix burn"
+
+**What changed.** `NERVES_KIOSK_SSH_KEY` is a public key that can log in with SSH. If no password is
+chosen, no password works then, not even "kiosk".
+
+**Why.** A key can't be guessed, and the public part isn't a secret. The password is on the card in plain
+text.
+
+**How it was checked.** Tests in QEMU log in with two chosen keys, a different key, and passwords. A
+Raspberry Pi 400 accepted a new key and refused "kiosk".
+
+**Good to know.** A key with a mistake doesn't bring "kiosk" back, because nobody would notice that. The
+log has an error, but nobody can log in, so the card has to be written again.
+
+**References**
+
+- [NervesSSH](https://nerves-ssh.hexdocs.pm/readme.html): how keys are configured.
+
+## Show a plain page when something goes wrong
+
+**What changed.** Error pages are a short message with a link to the home page.
+
+**Why.** They showed source code, to anyone at the screen. The link is there because a kiosk has no back
+button.
+
+**How it was checked.** A test in QEMU and one on a Raspberry Pi 400 open a page that doesn't exist.
+
+**References**
+
+- [Phoenix.Endpoint](https://phoenix.hexdocs.pm/Phoenix.Endpoint.html): the `debug_errors` option.
+
 ## Only let the network open the kiosk's pages if that's turned on
 
 **What changed.** Without `NERVES_KIOSK_LAN_ACCESS`, only the kiosk's own browser can open its pages.
