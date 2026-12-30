@@ -1,6 +1,6 @@
 defmodule KioskDemo.QEMUAccessTest do
   @moduledoc """
-  Checks in a virtual machine that `NERVES_KIOSK_PASSWORD`, `NERVES_KIOSK_DEV_PAGES`,
+  Checks in a virtual machine that `NERVES_KIOSK_PASSWORD`, `NERVES_KIOSK_SSH_KEY`, `NERVES_KIOSK_DEV_PAGES`,
   `NERVES_KIOSK_DISTRIBUTION` and `NERVES_KIOSK_LAN_ACCESS` work. See `KioskDemo.QEMUTest` for how to run it. Its files are in
   `_build/qemu_access_test`.
   """
@@ -66,12 +66,54 @@ defmodule KioskDemo.QEMUAccessTest do
     assert {403, _} = get(vm, "/live/websocket?vsn=2.0.0", upgrade("https://example.com"))
   end
 
-  defp start(settings) do
+  test "a chosen key works, and no password does" do
+    [first, second, other] = for name <- ["first", "second", "other"], do: create_key(name)
+    keys = File.read!(first <> "/id_ed25519.pub") <> File.read!(second <> "/id_ed25519.pub")
+    vm = start([{"NERVES_KIOSK_SSH_KEY", keys}], key_login(first))
+
+    assert QEMU.login?(vm, key_login(second))
+    refute QEMU.login?(vm, key_login(other))
+    refute QEMU.login?(vm, "kiosk")
+    refute QEMU.login?(vm, "")
+    assert {200, home} = get(vm, "/")
+    refute home =~ "Default password"
+  end
+
+  test "a key and a password both work if both are chosen" do
+    key = create_key("first")
+    public_key = File.read!(key <> "/id_ed25519.pub")
+    settings = [{"NERVES_KIOSK_SSH_KEY", public_key}, {"NERVES_KIOSK_PASSWORD", @password}]
+    vm = start(settings)
+
+    assert QEMU.login?(vm, @password)
+    assert QEMU.login?(vm, key_login(key))
+    refute QEMU.login?(vm, "kiosk")
+  end
+
+  test "error pages don't show the source code" do
+    vm = start([])
+    assert {404, page} = get(vm, "/does-not-exist")
+    assert page =~ "This page doesn&#39;t exist."
+    refute page =~ "KioskDemoWeb"
+  end
+
+  defp create_key(name) do
+    dir = Path.expand("_build/qemu_access_keys/#{name}")
+    File.rm_rf!(dir)
+    File.mkdir_p!(dir)
+    file = Path.join(dir, "id_ed25519")
+    {_, 0} = System.cmd("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", name, "-f", file])
+    dir
+  end
+
+  defp key_login(dir), do: [user_dir: String.to_charlist(dir), auth_methods: ~c"publickey"]
+
+  defp start(settings, login \\ nil) do
     dir = Path.expand("_build/qemu_access_test")
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
 
-    vm = QEMU.start!(dir, settings)
+    vm = QEMU.start!(dir, settings, login)
     on_exit(fn -> QEMU.stop(vm) end)
     vm
   end

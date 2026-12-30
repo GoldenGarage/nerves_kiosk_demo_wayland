@@ -20,7 +20,7 @@ defmodule KioskDemo.QEMU do
   @width 1280
   @height 720
 
-  defstruct [:port, :os_pid, :dir, :ssh_port, :web_port, password: "kiosk"]
+  defstruct [:port, :os_pid, :dir, :ssh_port, :web_port, :login]
 
   @type t() :: %__MODULE__{
           port: port(),
@@ -28,7 +28,7 @@ defmodule KioskDemo.QEMU do
           dir: Path.t(),
           ssh_port: :inet.port_number(),
           web_port: :inet.port_number(),
-          password: String.t()
+          login: keyword()
         }
 
   @doc """
@@ -39,9 +39,11 @@ defmodule KioskDemo.QEMU do
 
   `settings` are environment variables for writing the disk, like those for `mix burn`. The
   device reaches this computer at `10.0.2.2`.
+
+  `login` are options for `:ssh.connect/3`. By default, it's the password from the settings.
   """
-  @spec start!(Path.t(), [{String.t(), String.t()}]) :: t()
-  def start!(dir, settings \\ []) do
+  @spec start!(Path.t(), [{String.t(), String.t()}], keyword() | nil) :: t()
+  def start!(dir, settings \\ [], login \\ nil) do
     File.exists?(@firmware) ||
       raise "#{@firmware} is missing. Run: MIX_TARGET=qemu_aarch64 MIX_ENV=prod mix firmware"
 
@@ -51,7 +53,8 @@ defmodule KioskDemo.QEMU do
     File.write!(kernel, run!("unzip", ["-p", @firmware, "data/Image"]))
 
     vm = %__MODULE__{dir: dir, ssh_port: free_port(), web_port: free_port()}
-    vm = %{vm | password: Map.get(Map.new(settings), "NERVES_KIOSK_PASSWORD", vm.password)}
+    password = Map.get(Map.new(settings), "NERVES_KIOSK_PASSWORD", "kiosk")
+    vm = %{vm | login: login || password_login(password)}
 
     port =
       Port.open(
@@ -96,7 +99,7 @@ defmodule KioskDemo.QEMU do
   """
   @spec run_code!(t(), String.t()) :: String.t()
   def run_code!(vm, code) do
-    {:ok, connection} = connect(vm, vm.password)
+    {:ok, connection} = connect(vm, vm.login)
     {:ok, channel} = :ssh_connection.session_channel(connection, 10_000)
     :success = :ssh_connection.exec(connection, channel, String.to_charlist(code), 10_000)
     output = collect(connection, channel, "")
@@ -105,27 +108,33 @@ defmodule KioskDemo.QEMU do
   end
 
   @doc """
-  Check whether SSH accepts a password.
+  Check whether SSH accepts a password, or other options for `:ssh.connect/3`.
   """
-  @spec login?(t(), String.t()) :: boolean()
-  def login?(vm, password) do
-    case connect(vm, password) do
+  @spec login?(t(), String.t() | keyword()) :: boolean()
+  def login?(vm, password) when is_binary(password), do: login?(vm, password_login(password))
+
+  def login?(vm, login) do
+    case connect(vm, login) do
       {:ok, connection} -> :ssh.close(connection) == :ok
       {:error, _reason} -> false
     end
   end
 
-  defp connect(vm, password) do
+  defp password_login(password) do
+    [password: String.to_charlist(password), auth_methods: ~c"password,keyboard-interactive"]
+  end
+
+  defp connect(vm, login) do
     {:ok, _started} = Application.ensure_all_started(:ssh)
 
-    :ssh.connect(~c"127.0.0.1", vm.ssh_port,
+    options = [
       user: ~c"kiosk",
-      password: String.to_charlist(password),
       silently_accept_hosts: true,
       save_accepted_host: false,
-      user_interaction: false,
-      auth_methods: ~c"password,keyboard-interactive"
-    )
+      user_interaction: false
+    ]
+
+    :ssh.connect(~c"127.0.0.1", vm.ssh_port, options ++ login)
   end
 
   @doc """
@@ -196,7 +205,7 @@ defmodule KioskDemo.QEMU do
 
   # The web server is checked from inside, because it may not be reachable from the network
   defp ready?(vm) do
-    login?(vm, vm.password) and
+    login?(vm, vm.login) and
       run_code!(vm, """
       {:ok, _started} = Application.ensure_all_started(:inets)
       page = :httpc.request(:get, {~c"http://127.0.0.1:4000/", []}, [timeout: 5000], [])
