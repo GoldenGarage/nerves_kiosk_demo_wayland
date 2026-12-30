@@ -23,6 +23,63 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Turn developer pages off by default
+
+**What changed.** Without `NERVES_KIOSK_DEV_PAGES`, devices don't have LiveDashboard and the GPIO page.
+
+**Why.** This fork is for kiosks in public places. This is a commit of its own, so that the original
+project can take the choice without the new default. "mix phx.server" on a computer still has them.
+
+**Good to know.** A device that gets this with `mix upload` loses the pages. To turn them on, connect
+with SSH and run `Nerves.Runtime.KV.put("kiosk_dev_pages", "true")`.
+
+## Choose in "mix burn" whether developer pages are available
+
+**What changed.** With `NERVES_KIOSK_DEV_PAGES=false`, LiveDashboard and the GPIO page return 404, and
+the home page doesn't link to them.
+
+**Why.** LiveDashboard can stop processes, and the GPIO page controls hardware. Anyone at the screen
+could use them, and anyone on the network.
+
+**How it was checked.** Tests open each page with both settings. The separate commit "Check the SSH
+password and the developer pages in QEMU" does it with the real firmware.
+
+**Good to know.** These pages have a `live_session` of their own. An open LiveView can move to another
+one of the same `live_session` without a new request, which would skip the check.
+
+**References**
+
+- [live_session](https://phoenix-live-view.hexdocs.pm/Phoenix.LiveView.Router.html#live_session/3): why
+  it matters for access.
+- [LiveDashboard](https://phoenix-live-dashboard.hexdocs.pm/Phoenix.LiveDashboard.html): what it can do.
+
+## Choose the SSH password in "mix burn"
+
+**What changed.** `NERVES_KIOSK_PASSWORD` replaces the password "kiosk". The home page and the SSH
+prompt only mention "kiosk" while it works, and the log has a warning.
+
+**Why.** SSH gives full control of the device, and everyone can read the default password.
+
+**How it was checked.** A test in QEMU chooses a password with quotes, spaces, `$`, a backslash and
+`é`. SSH accepts it, and refuses "kiosk". A Raspberry Pi 400 did the same with a password that was
+changed over SSH.
+
+**Good to know.**
+
+- `config/runtime.exs` sets the password, because it runs before SSH starts. If the application did
+  it, "kiosk" would work for a moment after each start.
+- The password is on the card in plain text, like the WiFi passphrase.
+- If the settings can't be read, no password works. SSH then needs a key, and this project has none.
+- To change it later, use the prompt that `ssh` opens. In code that's sent as `ssh HOST 'code'`,
+  letters like `é` are stored wrongly, and the password doesn't work.
+- **This isn't enough on a network that you don't trust.** The device also accepts other Erlang
+  nodes with a public cookie. Code from another computer ran on the Raspberry Pi 400 that way, without
+  the password.
+
+**References**
+
+- [NervesSSH](https://nerves-ssh.hexdocs.pm/readme.html): how passwords are configured.
+
 ## Run animations at full speed with Wayland
 
 **What changed.** Weston starts to draw each picture 15 ms before the display needs it, instead of

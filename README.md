@@ -36,10 +36,14 @@ It's built in small steps that the original project can take one by one.
 | Mouse support with Wayland | Works on a Raspberry Pi 400 |
 | Keeps its page when the display is unplugged | Works on a Raspberry Pi 400, tested in software |
 | 1920x1080 on 4K displays | Not tried on a 4K display yet |
-| Secure defaults for public places | Planned |
+| SSH password chosen when writing the MicroSD card (`NERVES_KIOSK_PASSWORD`) | Works in QEMU and on a Raspberry Pi 400 |
+| Developer pages off, unless they're turned on (`NERVES_KIOSK_DEV_PAGES`) | Works in QEMU and on a Raspberry Pi 400 |
+| Secure on networks that you don't trust | Planned |
 
-**Until the last row is done, don't connect this to a network that you don't trust.** The SSH
-password is public, and anyone on the network can open the kiosk's pages.
+**Until the last row is done, don't connect this to a network that you don't trust, even with your
+own password.** The device also accepts connections from other Erlang nodes, with a cookie that's
+public in this repository. That gives full control. Anyone on the network can also open the kiosk's
+pages.
 
 ## How to use it
 
@@ -57,6 +61,7 @@ mix firmware
 
 export NERVES_WIFI_SSID='network' NERVES_WIFI_PASSPHRASE='passphrase'
 export NERVES_KIOSK_URL='https://example.com/'
+export NERVES_KIOSK_PASSWORD='a password of your own'
 mix burn
 ```
 
@@ -66,9 +71,21 @@ outside page opens as soon as the device can reach it.
 For a touchscreen, or a display that nobody touches, `export NERVES_KIOSK_PLATFORM=drm` before
 `mix burn` draws directly to the display. That's faster, but the mouse doesn't work.
 
+Without `NERVES_KIOSK_PASSWORD`, the password for SSH is `kiosk`, which everyone knows. Yours is
+stored on the card in plain text, like the WiFi passphrase, so don't reuse an important one.
+
+LiveDashboard and the GPIO page are turned off, because they control the device. To try them,
+`export NERVES_KIOSK_DEV_PAGES=true` before `mix burn`.
+
 `mix burn` erases the card, so check which one it asks about. These settings are only
 written to the card. They don't become part of the firmware file, and `mix upload` can't change
-them.
+them. To change one later, connect with SSH, enter this at the prompt, and the device restarts:
+
+```elixir
+Nerves.Runtime.KV.put("kiosk_password", "another password")
+Nerves.Runtime.KV.put("kiosk_dev_pages", "true")
+Nerves.Runtime.reboot()
+```
 
 Then put the card into the Raspberry Pi, connect a display and turn it on.
 
