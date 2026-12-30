@@ -4,12 +4,15 @@ defmodule KioskDemoWeb.ErrorHTMLTest do
   # Bring render_to_string/4 for testing custom views
   import Phoenix.Template
 
-  test "renders 404.html" do
-    assert render_to_string(KioskDemoWeb.ErrorHTML, "404", "html", []) == "Not Found"
-  end
-
-  test "renders 500.html" do
-    assert render_to_string(KioskDemoWeb.ErrorHTML, "500", "html", []) ==
-             "Internal Server Error"
+  for {template, message} <- [
+        {"404", "This page doesn&#39;t exist."},
+        {"500", "Something went wrong."},
+        {"400", "Something went wrong."}
+      ] do
+    test "#{template} has a plain message and a link home" do
+      html = render_to_string(KioskDemoWeb.ErrorHTML, unquote(template), "html", [])
+      assert html =~ unquote(message)
+      assert html =~ ~s(href="/")
+    end
   end
 end

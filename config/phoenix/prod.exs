@@ -17,7 +17,8 @@ config :kiosk_demo, KioskDemoWeb.Endpoint,
   # can't. `:conn` accepts every name and address of the device.
   check_origin: :conn,
   code_reloader: false,
-  debug_errors: true
+  # Show KioskDemoWeb.ErrorHTML, and not the source code. Errors are in the log.
+  debug_errors: false
 
 # There's no secret_key_base here, because everyone could read it. Each device creates its own
 # when it starts for the first time. See KioskDemo.Secret.
