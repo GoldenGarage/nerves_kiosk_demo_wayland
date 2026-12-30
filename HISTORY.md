@@ -23,6 +23,51 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Drop Weston's messages about duplicate scroll events
+
+**What changed.** `KioskDemo.WestonLog` logs what Weston prints, except `unknown libinput event`
+with the numbers 404 to 406.
+
+**Why.** libinput reports scrolling twice, in an old and in a new way. Weston 15 only knows the old
+one, and logged a message for every step of the mouse wheel. Scrolling works.
+
+**How it was checked.** On a Raspberry Pi 400, 10 steps of the wheel were written to the mouse's
+device file. Weston logged 10 messages without the filter, and none with it.
+
+**References**
+
+- [libinput's wheel API](https://wayland.freedesktop.org/libinput/doc/latest/wheel-api.html): why
+  there are two events.
+
+## Drop the kernel's swiotlb messages
+
+**What changed.** `KioskDemo.LogFilter` drops "swiotlb buffer is full" and the count of these
+messages that the kernel left out. `KioskDemo.LogFilter.uninstall/0` shows them again.
+
+**Why.** On a Raspberry Pi 400, all 1024 lines in `RingLogger` were these messages. Anything that
+could have explained a real problem was gone.
+
+**How it was checked.** Tests check which messages are dropped. On the Raspberry Pi 400, an animated
+page ran at 59 frames per second while the messages were logged, so they don't slow it down.
+
+**What didn't work.** Two of Weston's settings looked like a way to avoid the messages:
+
+- With `WESTON_FORCE_RENDERER=1`, Weston crashes when the mouse moves.
+- `WESTON_DISABLE_GBM_MODIFIERS=1` seemed to help, but the messages came back. Whether they appear
+  depends on where in memory a picture is, which changes with each start. Compare several starts.
+
+**Good to know.** With Wayland, animations only ran at 30 frames per second until the mouse was moved
+for the first time, and at 60 after that. It has nothing to do with these messages, and isn't solved.
+
+**References**
+
+- [swiotlb](https://docs.kernel.org/core-api/swiotlb.html): how the kernel copies data for hardware
+  that can't read all memory.
+- [Issue 7816](https://github.com/raspberrypi/linux/issues/7816) of the Raspberry Pi kernel: old
+  pictures can be shown since Linux 6.18.65. Look there if the picture flickers.
+- [Issue 233](https://github.com/nerves-project/nerves_system_rpi4/issues/233) of
+  `nerves_system_rpi4`: the same messages in 2024.
+
 ## Let only udevd manage input devices
 
 **What changed.** One setting in `config/target.exs` tells `NervesUEvent` to leave `/run/udev` to
