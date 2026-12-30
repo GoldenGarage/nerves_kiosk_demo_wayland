@@ -33,6 +33,8 @@ defmodule KioskDemo.Application do
     end
   else
     defp children() do
+      :ok = KioskDemo.LogFilter.install()
+
       # NOTE: work around to stop watchers on targets
       Application.get_env(:kiosk_demo, KioskDemoWeb.Endpoint)
       |> Keyword.put(:watchers, [])
