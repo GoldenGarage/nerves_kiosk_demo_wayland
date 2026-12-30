@@ -59,10 +59,22 @@ defmodule KioskDemo do
   """
   @spec change_url(String.t()) :: :ok | {:error, term()}
   def change_url(url) when is_binary(url) do
-    loading_url =
-      KioskDemoWeb.Endpoint.url() <> "/loading?" <> URI.encode_query(next: url)
+    url |> loading_url() |> Cog.open_url()
+  end
 
-    Cog.open_url(loading_url)
+  @doc """
+  Return the address that the browser opens first.
+
+  An outside page is opened through the loading page, which waits for the network.
+  """
+  @spec start_url() :: String.t()
+  def start_url() do
+    url = Settings.url()
+    if url == Settings.default_url(), do: url, else: loading_url(url)
+  end
+
+  defp loading_url(url) do
+    KioskDemoWeb.Endpoint.url() <> "/loading?" <> URI.encode_query(next: url)
   end
 
   @doc false
