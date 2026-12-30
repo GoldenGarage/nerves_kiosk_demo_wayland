@@ -35,15 +35,16 @@ It's built in small steps that the original project can take one by one.
 | Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Works in QEMU, not tried on a Raspberry Pi yet |
 | Mouse support with Wayland | Works on a Raspberry Pi 400 |
 | Keeps its page when the display is unplugged | Works on a Raspberry Pi 400, tested in software |
+| Display moved to the other HDMI port | Works on a Raspberry Pi 400. The kiosk starts again with its first page |
 | 1920x1080 on 4K displays | Not tried on a 4K display yet |
 | SSH password chosen when writing the MicroSD card (`NERVES_KIOSK_PASSWORD`) | Works in QEMU and on a Raspberry Pi 400 |
 | Developer pages off, unless they're turned on (`NERVES_KIOSK_DEV_PAGES`) | Works in QEMU and on a Raspberry Pi 400 |
+| No connections from other Erlang nodes, unless they're turned on (`NERVES_KIOSK_DISTRIBUTION`) | Works in QEMU and on a Raspberry Pi 400 |
 | Secure on networks that you don't trust | Planned |
 
-**Until the last row is done, don't connect this to a network that you don't trust, even with your
-own password.** The device also accepts connections from other Erlang nodes, with a cookie that's
-public in this repository. That gives full control. Anyone on the network can also open the kiosk's
-pages.
+**Until the last row is done, don't connect this to a network that you don't trust.** Anyone on the
+network can open the kiosk's pages. Without a password of your own, they can also control the device
+with SSH.
 
 ## How to use it
 
@@ -77,6 +78,15 @@ stored on the card in plain text, like the WiFi passphrase, so don't reuse an im
 LiveDashboard and the GPIO page are turned off, because they control the device. To try them,
 `export NERVES_KIOSK_DEV_PAGES=true` before `mix burn`.
 
+Connections from other Erlang nodes are turned off, because they can run any code. `mix upload`
+doesn't need them, but `mix upload.hotswap` does. For that, `export NERVES_KIOSK_DISTRIBUTION=true`
+before `mix burn`. Then run `KioskDemo.Distribution.cookie()` on the device with SSH, and use the
+result on your computer:
+
+```sh
+KIOSK_DEMO_COOKIE='the cookie' mix upload.hotswap
+```
+
 `mix burn` erases the card, so check which one it asks about. These settings are only
 written to the card. They don't become part of the firmware file, and `mix upload` can't change
 them. To change one later, connect with SSH, enter this at the prompt, and the device restarts:
@@ -84,6 +94,7 @@ them. To change one later, connect with SSH, enter this at the prompt, and the d
 ```elixir
 Nerves.Runtime.KV.put("kiosk_password", "another password")
 Nerves.Runtime.KV.put("kiosk_dev_pages", "true")
+Nerves.Runtime.KV.put("kiosk_distribution", "true")
 Nerves.Runtime.reboot()
 ```
 

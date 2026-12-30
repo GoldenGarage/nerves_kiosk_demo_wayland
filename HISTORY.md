@@ -23,6 +23,68 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Only let other Erlang nodes connect if that's turned on
+
+**What changed.** Without `NERVES_KIOSK_DISTRIBUTION`, devices don't start `epmd` or the Erlang
+distribution.
+
+**Why.** This fork is for kiosks in public places. This is a commit of its own, like the one for the
+developer pages.
+
+**Good to know.** `mix upload` still works. Only `mix upload.hotswap` needs the distribution.
+
+## Create the Erlang cookie on each device
+
+**What changed.** Each device creates its own cookie. Before, it was in the source code.
+
+**Why.** The cookie is the only protection of the Erlang distribution, and everyone could read it.
+
+**How it was checked.** On a Raspberry Pi 400 with the distribution turned on, the old cookie was
+refused. `mix upload.hotswap` worked with the device's own cookie.
+
+**Good to know.** Set `KIOSK_DEMO_COOKIE` only for `mix upload.hotswap`. `mix firmware` would put it into
+the firmware file.
+
+## Choose in "mix burn" whether other Erlang nodes can connect
+
+**What changed.** With `NERVES_KIOSK_DISTRIBUTION=false`, the device doesn't start `epmd` or the Erlang
+distribution, and doesn't advertise them on the network.
+
+**Why.** A node with the right cookie can run any code as root. On a Raspberry Pi 400 with its own SSH
+password, code from another computer ran without that password.
+
+**How it was checked.** A test in QEMU checks both settings. On the Raspberry Pi 400, the same
+connection failed afterwards.
+
+**References**
+
+- [Distributed Erlang](https://www.erlang.org/doc/system/distributed.html): what the cookie does, and
+  why it isn't enough on a network that you don't trust.
+
+## Find websites when WiFi and Ethernet are both connected
+
+**What changed.** `mdns_lite` now passes names that it doesn't know to the other nameservers.
+
+**Why.** With WiFi and Ethernet connected, links to websites failed right away. `/etc/resolv.conf` had
+four nameservers, but the C library that the browser uses only tries three. The first was `mdns_lite`,
+which refused. The next two belonged to the WiFi network, and refused requests that came through
+Ethernet. The fourth one would have worked.
+
+**How it was checked.** On a Raspberry Pi 400 with both connected, GitHub failed before and loads now. A
+test in QEMU puts two broken nameservers before a working one.
+
+**What didn't work.** Looking up names in Elixir found nothing wrong, because Erlang tries all
+nameservers.
+
+**Good to know.** `mdns_lite` first asks the local network, so each new name takes about half a second.
+It did that before too.
+
+**References**
+
+- [resolv.conf](https://man7.org/linux/man-pages/man5/resolv.conf.5.html): the limit of three
+  nameservers.
+- [MdnsLite.DNSBridge](https://mdns-lite.hexdocs.pm/MdnsLite.DNSBridge.html): the option.
+
 ## Turn developer pages off by default
 
 **What changed.** Without `NERVES_KIOSK_DEV_PAGES`, devices don't have LiveDashboard and the GPIO page.
@@ -72,9 +134,8 @@ changed over SSH.
 - If the settings can't be read, no password works. SSH then needs a key, and this project has none.
 - To change it later, use the prompt that `ssh` opens. In code that's sent as `ssh HOST 'code'`,
   letters like `é` are stored wrongly, and the password doesn't work.
-- **This isn't enough on a network that you don't trust.** The device also accepts other Erlang
-  nodes with a public cookie. Code from another computer ran on the Raspberry Pi 400 that way, without
-  the password.
+- The password alone wasn't enough. "Choose in "mix burn" whether other Erlang nodes can connect"
+  closes another way in.
 
 **References**
 
