@@ -65,13 +65,14 @@ defmodule KioskDemo do
   @doc """
   Return the address that the browser opens first.
 
-  An outside page is opened through the loading page, which waits for the network.
+  It's always the loading page, which then opens the kiosk's page. There are two reasons:
+
+    * WebKit starts with a size of 1024x768. On a larger display, the lower right corner of the
+      first page can stay black until something there changes.
+    * It waits for the network if the kiosk's page is a website.
   """
   @spec start_url() :: String.t()
-  def start_url() do
-    url = Settings.url()
-    if url == Settings.default_url(), do: url, else: loading_url(url)
-  end
+  def start_url(), do: loading_url(Settings.url())
 
   defp loading_url(url) do
     KioskDemoWeb.Endpoint.url() <> "/loading?" <> URI.encode_query(next: url)

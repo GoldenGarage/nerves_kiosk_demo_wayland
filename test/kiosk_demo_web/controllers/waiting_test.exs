@@ -34,8 +34,11 @@ defmodule KioskDemoWeb.WaitingTest do
   end
 
   test "the browser starts with the loading page", %{url: url} do
-    assert URI.decode_query(URI.parse(KioskDemo.start_url()).query) == %{"next" => url}
+    assert %URI{path: "/loading", query: query} = URI.parse(KioskDemo.start_url())
+    assert URI.decode_query(query) == %{"next" => url}
+
     :ok = KV.put("kiosk_url", "")
-    assert KioskDemo.start_url() == "http://localhost:4000/"
+    assert %URI{path: "/loading", query: query} = URI.parse(KioskDemo.start_url())
+    assert URI.decode_query(query) == %{"next" => "http://localhost:4000/"}
   end
 end
