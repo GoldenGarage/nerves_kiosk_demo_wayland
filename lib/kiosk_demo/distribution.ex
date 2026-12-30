@@ -4,6 +4,14 @@ defmodule KioskDemo.Distribution do
 
   Another node with the right cookie can run any code as root. `KioskDemo.Settings.distribution?/0`
   says whether to allow that.
+
+  Each device creates its own cookie. Read it over SSH:
+
+      KioskDemo.Distribution.cookie()
+
+  and use it on your computer:
+
+      KIOSK_DEMO_COOKIE="..." mix upload.hotswap
   """
 
   require Logger
@@ -24,6 +32,14 @@ defmodule KioskDemo.Distribution do
     if enabled?, do: [{Task, &start/0}], else: []
   end
 
+  @doc """
+  Return this device's cookie, creating it on first use.
+  """
+  @spec cookie() :: atom()
+  # The only input is a file that this device wrote, so this makes one atom
+  # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
+  def cookie(), do: "cookie" |> KioskDemo.Secret.fetch() |> String.to_atom()
+
   defp start() do
     with {_output, 0} <- System.cmd("epmd", ["-daemon"]),
          {:ok, _pid} <- Node.start(@node_name) do
@@ -34,8 +50,6 @@ defmodule KioskDemo.Distribution do
       error -> Logger.error("Could not start Erlang distribution: #{inspect(error)}")
     end
   end
-
-  defp cookie(), do: Application.fetch_env!(:mix_tasks_upload_hotswap, :cookie)
 
   if Mix.target() == :host do
     defp advertise(), do: :ok

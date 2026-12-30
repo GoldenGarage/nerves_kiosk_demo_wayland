@@ -20,10 +20,12 @@ config :nerves, :firmware,
 
 config :nerves, source_date_epoch: "1721520436"
 
+# Each device creates its own cookie, see KioskDemo.Distribution. Only set KIOSK_DEMO_COOKIE for
+# `mix upload.hotswap`, because `mix firmware` would put it into the firmware file.
 config :mix_tasks_upload_hotswap,
   app_name: :kiosk_demo,
   nodes: [:"kiosk_demo@nerves.local"],
-  cookie: :nerves_is_awesome
+  cookie: String.to_atom(System.get_env("KIOSK_DEMO_COOKIE", ""))
 
 import_config "phoenix/config.exs"
 
