@@ -7,7 +7,7 @@ defmodule KioskDemo.WestonConfigTest do
 
   test "has a section for each connector" do
     assert WestonConfig.render(%{"DSI-1" => nil, "HDMI-A-1" => "1920x1080"}) ==
-             "[output]\nname=DSI-1\nforce-on=true\n\n" <>
+             "[core]\nrepaint-window=15\n\n[output]\nname=DSI-1\nforce-on=true\n\n" <>
                "[output]\nname=HDMI-A-1\nforce-on=true\nmode=1920x1080\n"
   end
 end

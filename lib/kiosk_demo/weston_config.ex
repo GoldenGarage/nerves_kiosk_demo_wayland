@@ -14,9 +14,16 @@ defmodule KioskDemo.WestonConfig do
   The disadvantage is that Weston doesn't adapt to a different display.
   `KioskDemo.DisplayMonitor` restarts it in that case.
 
+  Weston starts to draw each picture 15 ms before the display needs it, instead of 7 ms. A
+  Raspberry Pi 400 often didn't finish in 7 ms. Then it missed every second picture, and
+  animations ran at 30 instead of 60 frames per second. Moving the mouse hid the problem.
+
   The file also has the resolution, if it isn't the display's own choice. See
   `KioskDemo.Resolution`.
   """
+
+  # In milliseconds. Weston uses less for displays with more than 60 pictures per second.
+  @repaint_window 15
 
   @doc """
   Return the contents of the file for these connectors and their modes.
@@ -30,16 +37,20 @@ defmodule KioskDemo.WestonConfig do
   ## Examples
 
       iex> KioskDemo.WestonConfig.render(%{"HDMI-A-2" => nil})
-      "[output]\\nname=HDMI-A-2\\nforce-on=true\\n"
+      "[core]\\nrepaint-window=15\\n\\n[output]\\nname=HDMI-A-2\\nforce-on=true\\n"
       iex> KioskDemo.WestonConfig.render(%{"HDMI-A-2" => "1920x1080"})
-      "[output]\\nname=HDMI-A-2\\nforce-on=true\\nmode=1920x1080\\n"
+      "[core]\\nrepaint-window=15\\n\\n[output]\\nname=HDMI-A-2\\nforce-on=true\\nmode=1920x1080\\n"
       iex> KioskDemo.WestonConfig.render(%{})
-      ""
+      "[core]\\nrepaint-window=15\\n"
   """
   @spec render(%{String.t() => String.t() | nil}) :: String.t()
   def render(outputs) do
-    Enum.map_join(outputs, "\n", fn {connector, mode} ->
-      "[output]\nname=#{connector}\nforce-on=true\n" <> if(mode, do: "mode=#{mode}\n", else: "")
-    end)
+    core = "[core]\nrepaint-window=#{@repaint_window}\n"
+
+    Enum.join([core | Enum.map(outputs, &output/1)], "\n")
+  end
+
+  defp output({connector, mode}) do
+    "[output]\nname=#{connector}\nforce-on=true\n" <> if(mode, do: "mode=#{mode}\n", else: "")
   end
 end
