@@ -34,15 +34,18 @@ defmodule KioskDemo.QEMU do
 
   Files are kept in `dir`, which has to exist. Paths of sockets are limited to about 100
   characters, so it can't be too long.
+
+  `settings` are environment variables for writing the disk, like those for `mix burn`. The
+  device reaches this computer at `10.0.2.2`.
   """
-  @spec start!(Path.t()) :: t()
-  def start!(dir) do
+  @spec start!(Path.t(), [{String.t(), String.t()}]) :: t()
+  def start!(dir, settings \\ []) do
     File.exists?(@firmware) ||
       raise "#{@firmware} is missing. Run: MIX_TARGET=qemu_aarch64 MIX_ENV=prod mix firmware"
 
     disk = Path.join(dir, "disk.img")
     kernel = Path.join(dir, "Image")
-    run!("fwup", ["-a", "-q", "-i", @firmware, "-d", disk, "-t", "complete"])
+    run!("fwup", ["-a", "-q", "-i", @firmware, "-d", disk, "-t", "complete"], settings)
     File.write!(kernel, run!("unzip", ["-p", @firmware, "data/Image"]))
 
     vm = %__MODULE__{dir: dir, ssh_port: free_port(), web_port: free_port()}
@@ -205,8 +208,8 @@ defmodule KioskDemo.QEMU do
     port
   end
 
-  defp run!(command, args) do
-    case System.cmd(find!(command), args) do
+  defp run!(command, args, env \\ []) do
+    case System.cmd(find!(command), args, env: env) do
       {output, 0} -> output
       {output, status} -> raise "#{command} failed with status #{status}: #{output}"
     end
