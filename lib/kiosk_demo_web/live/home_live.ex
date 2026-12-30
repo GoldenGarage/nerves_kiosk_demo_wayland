@@ -19,6 +19,7 @@ defmodule KioskDemoWeb.HomeLive do
       socket
       |> assign(:hostname, to_string(name))
       |> assign(:system_info, system_info)
+      |> assign(:public_password?, KioskDemo.Settings.public_password?())
 
     {:ok, socket}
   end
@@ -194,7 +195,10 @@ defmodule KioskDemoWeb.HomeLive do
                 Connect via SSH to access an IEx shell for debugging and system management:
               </p>
               <pre class="bg-slate-900 text-green-400 p-4 rounded-lg text-sm font-mono"><code>ssh kiosk@{(@hostname || "nerves-xxxx")}.local</code></pre>
-              <div class="mt-4 bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div
+                :if={@public_password?}
+                class="mt-4 bg-slate-50 p-3 rounded-lg border border-slate-200"
+              >
                 <p class="text-sm text-slate-600">
                   Default password:
                   <span class="font-bold text-slate-800 bg-yellow-100 px-2 py-1 rounded">kiosk</span>

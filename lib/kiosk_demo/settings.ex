@@ -11,6 +11,7 @@ defmodule KioskDemo.Settings do
   | `NERVES_KIOSK_URL`      | The page to show, as an `http` or `https` address          |
   | `NERVES_KIOSK_PLATFORM` | `drm` draws directly to the display, which is fast.        |
   |                         | `wayland` uses a compositor, which is needed for a mouse.  |
+  | `NERVES_KIOSK_PASSWORD` | The password for SSH. It's `kiosk` if nothing was chosen.  |
   """
 
   alias Nerves.Runtime.KV
@@ -85,6 +86,21 @@ defmodule KioskDemo.Settings do
         @default_platform
     end
   end
+
+  @doc """
+  Check whether SSH has the public password, because no other one was chosen.
+
+  `config/runtime.exs` sets the chosen one.
+
+  ## Examples
+
+      iex> KioskDemo.Settings.public_password?(%{"kiosk_password" => "correct horse"})
+      false
+      iex> KioskDemo.Settings.public_password?(%{})
+      true
+  """
+  @spec public_password?(%{optional(String.t()) => String.t()}) :: boolean()
+  def public_password?(kv \\ KV.get_all()), do: (kv["kiosk_password"] || "") == ""
 
   defp web_url?(url) do
     case URI.new(url) do

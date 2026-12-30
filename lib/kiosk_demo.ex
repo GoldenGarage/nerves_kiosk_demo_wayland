@@ -84,10 +84,12 @@ defmodule KioskDemo do
   def ssh_show_prompt(_peer, _username, _service) do
     {:ok, name} = :inet.gethostname()
 
+    hint = if Settings.public_password?(), do: ~s( # Use password "kiosk")
+
     msg = """
     https://github.com/nerves-web-kiosk/kiosk_demo
 
-    ssh kiosk@#{name}.local # Use password "kiosk"
+    ssh kiosk@#{name}.local#{hint}
     """
 
     {~c"Nerves Web Kiosk Example", to_charlist(msg), ~c"Password: ", false}

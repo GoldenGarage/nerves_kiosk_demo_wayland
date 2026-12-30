@@ -8,6 +8,7 @@ defmodule KioskDemo.Application do
   @impl Application
   def start(_type, _args) do
     setup_wifi()
+    warn_about_password()
 
     children =
       [
@@ -54,6 +55,20 @@ defmodule KioskDemo.Application do
       {_, 0} = System.cmd("epmd", ~w"-daemon")
       _ = Node.start(:"kiosk_demo@nerves.local")
       Node.set_cookie(Application.get_env(:mix_tasks_upload_hotswap, :cookie))
+    end
+  end
+
+  if Mix.target() == :host do
+    defp warn_about_password(), do: :ok
+  else
+    defp warn_about_password() do
+      require Logger
+
+      if KioskDemo.Settings.public_password?() do
+        Logger.warning(
+          ~s(SSH has the public password "kiosk". Choose another with NERVES_KIOSK_PASSWORD.)
+        )
+      end
     end
   end
 
