@@ -23,6 +23,32 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Let only udevd manage input devices
+
+**What changed.** One setting in `config/target.exs` tells `NervesUEvent` to leave `/run/udev` to
+`udevd`. The separate commit "Check in QEMU that only udevd manages input devices" has a test.
+
+**Why.** Both programs find out what kind of input device was connected, write that to `/run/udev`,
+and tell other programs. `NervesUEvent` does that unless `udevd` is running already, but here it
+starts first. If its process for this restarts, it also deletes everything that `udevd` wrote.
+
+**How it was checked.** On a Raspberry Pi 400, the USB mouse was disconnected and connected 8 times
+in software. Before, each connection was announced twice, and the file about the mouse was empty or
+incomplete for about 30 ms. Now it's announced once, and the file is complete from the start.
+
+**Good to know.** Nobody has seen a mouse or keyboard fail because of this. Weston added the mouse
+once in both cases. Messages like `Input device added` are no longer in the log, because
+`NervesUEvent` wrote them.
+
+**What didn't work.** `NervesUEvent` 0.1.8 can't replace `udevd` yet. In the project `game_base`,
+mouse and keyboard worked without `udevd`, but Weston didn't notice changes to the display.
+
+**References**
+
+- [NervesUEvent](https://nerves-uevent.hexdocs.pm/readme.html): the `manage_udev` setting.
+- [libinput](https://wayland.freedesktop.org/libinput/doc/latest/device-configuration-via-udev.html):
+  what Weston reads from udev.
+
 ## Fill large displays when the kiosk starts
 
 **What changed.** The browser always starts on the loading page, which then opens the kiosk's page.
