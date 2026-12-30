@@ -32,7 +32,7 @@ defmodule KioskDemo.QEMU do
         }
 
   @doc """
-  Start the firmware, and wait until its web server answers.
+  Start the firmware, and wait until its web server answers and the network is connected.
 
   Files are kept in `dir`, which has to exist. Paths of sockets are limited to about 100
   characters, so it can't be too long.
@@ -62,7 +62,7 @@ defmodule KioskDemo.QEMU do
     {:os_pid, os_pid} = Port.info(port, :os_pid)
     vm = %{vm | port: port, os_pid: os_pid}
 
-    wait_until!(vm, "the web server to answer", fn -> web_server_answers?(vm) end)
+    wait_until!(vm, "the web server and the network", fn -> ready?(vm) end)
     vm
   end
 
@@ -194,18 +194,15 @@ defmodule KioskDemo.QEMU do
   defp vnc_socket(vm), do: Path.join(vm.dir, "vnc")
   defp serial_log(vm), do: Path.join(vm.dir, "serial.log")
 
-  # QEMU accepts connections right away, so connecting isn't enough
-  defp web_server_answers?(vm) do
-    options = [:binary, active: false]
-
-    with {:ok, socket} <- :gen_tcp.connect({127, 0, 0, 1}, vm.web_port, options, 1000) do
-      :ok = :gen_tcp.send(socket, "GET / HTTP/1.0\r\nhost: localhost\r\n\r\n")
-      answer = :gen_tcp.recv(socket, 0, 2000)
-      :gen_tcp.close(socket)
-      match?({:ok, "HTTP/1." <> _rest}, answer)
-    else
-      {:error, _reason} -> false
-    end
+  # The web server is checked from inside, because it may not be reachable from the network
+  defp ready?(vm) do
+    login?(vm, vm.password) and
+      run_code!(vm, """
+      {:ok, _started} = Application.ensure_all_started(:inets)
+      page = :httpc.request(:get, {~c"http://127.0.0.1:4000/", []}, [timeout: 5000], [])
+      network? = :inet_db.res_option(:nameservers) != []
+      IO.inspect(match?({:ok, _}, page) and network?, label: "ready")
+      """) =~ "ready: true"
   end
 
   defp collect(connection, channel, acc) do
