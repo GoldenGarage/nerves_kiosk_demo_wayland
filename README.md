@@ -40,11 +40,10 @@ It's built in small steps that the original project can take one by one.
 | SSH password chosen when writing the MicroSD card (`NERVES_KIOSK_PASSWORD`) | Works in QEMU and on a Raspberry Pi 400 |
 | Developer pages off, unless they're turned on (`NERVES_KIOSK_DEV_PAGES`) | Works in QEMU and on a Raspberry Pi 400 |
 | No connections from other Erlang nodes, unless they're turned on (`NERVES_KIOSK_DISTRIBUTION`) | Works in QEMU and on a Raspberry Pi 400 |
-| Secure on networks that you don't trust | Planned |
+| Pages only on the kiosk itself, unless the network is allowed (`NERVES_KIOSK_LAN_ACCESS`) | Works in QEMU and on a Raspberry Pi 400 |
 
-**Until the last row is done, don't connect this to a network that you don't trust.** Anyone on the
-network can open the kiosk's pages. Without a password of your own, they can also control the device
-with SSH.
+**Choose your own SSH password before you connect this to a network that you don't trust.** Without
+one, anyone on the network can control the device with the password `kiosk`.
 
 ## How to use it
 
@@ -78,6 +77,10 @@ stored on the card in plain text, like the WiFi passphrase, so don't reuse an im
 LiveDashboard and the GPIO page are turned off, because they control the device. To try them,
 `export NERVES_KIOSK_DEV_PAGES=true` before `mix burn`.
 
+Only the kiosk itself can open its own pages. To open them from other devices on the network, at
+`http://ADDRESS:4000/`, `export NERVES_KIOSK_LAN_ACCESS=true` before `mix burn`. There's no login, so
+everyone on the network can open them then.
+
 Connections from other Erlang nodes are turned off, because they can run any code. `mix upload`
 doesn't need them, but `mix upload.hotswap` does. For that, `export NERVES_KIOSK_DISTRIBUTION=true`
 before `mix burn`. Then run `KioskDemo.Distribution.cookie()` on the device with SSH, and use the
@@ -95,6 +98,7 @@ them. To change one later, connect with SSH, enter this at the prompt, and the d
 Nerves.Runtime.KV.put("kiosk_password", "another password")
 Nerves.Runtime.KV.put("kiosk_dev_pages", "true")
 Nerves.Runtime.KV.put("kiosk_distribution", "true")
+Nerves.Runtime.KV.put("kiosk_lan_access", "true")
 Nerves.Runtime.reboot()
 ```
 

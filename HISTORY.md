@@ -23,6 +23,47 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Only let the network open the kiosk's pages if that's turned on
+
+**What changed.** Without `NERVES_KIOSK_LAN_ACCESS`, only the kiosk's own browser can open its pages.
+
+**Why.** This fork is for kiosks in public places, and the pages have no login. This is a commit of its
+own, like the ones for the developer pages and the Erlang distribution.
+
+**Good to know.** A device that gets this with `mix upload` can't be opened from other computers any
+more. To allow it, connect with SSH, run `Nerves.Runtime.KV.put("kiosk_lan_access", "true")` and restart
+the device.
+
+## Refuse LiveView connections from other websites
+
+**What changed.** Only pages that come from this application can connect to LiveView.
+
+**Why.** A website that the kiosk shows runs in the same browser, so it can connect to `localhost` even
+if the network can't.
+
+**How it was checked.** In QEMU and on a Raspberry Pi 400, a connection from the device's own address was
+accepted, and one from `https://example.com` was refused.
+
+**References**
+
+- [Phoenix.Endpoint](https://phoenix.hexdocs.pm/Phoenix.Endpoint.html): the `check_origin` option.
+
+## Choose in "mix burn" whether the network can open the kiosk's pages
+
+**What changed.** With `NERVES_KIOSK_LAN_ACCESS=false`, the web server only listens on `127.0.0.1`.
+
+**Why.** Everyone on the network could open the kiosk's pages.
+
+**How it was checked.** A test in QEMU opens the page from inside and from outside, with both settings.
+On a Raspberry Pi 400, another computer was refused, and the kiosk's own page still worked.
+
+**What didn't work.** The address was first an option of the endpoint when it starts. Phoenix ignored it
+without a message, because `config/phoenix/prod.exs` has priority. The test found that.
+
+**References**
+
+- [Bandit](https://bandit.hexdocs.pm/Bandit.html): the `ip` option.
+
 ## Only let other Erlang nodes connect if that's turned on
 
 **What changed.** Without `NERVES_KIOSK_DISTRIBUTION`, devices don't start `epmd` or the Erlang
