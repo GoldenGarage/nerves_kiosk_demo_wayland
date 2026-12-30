@@ -4,13 +4,14 @@ defmodule KioskDemo do
   """
 
   alias KioskDemo.Cog
+  alias KioskDemo.Settings
 
   @doc """
-  Go to the main page
+  Go to the kiosk's page, which is `NERVES_KIOSK_URL` or this application's home page
   """
   @spec home() :: :ok | {:error, term()}
   def home() do
-    change_url("http://localhost:4000/")
+    change_url(Settings.url())
   end
 
   @doc """

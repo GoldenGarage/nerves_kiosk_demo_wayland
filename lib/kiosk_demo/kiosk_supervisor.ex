@@ -48,7 +48,7 @@ defmodule KioskDemo.KioskSupervisor do
         {MuonTrap.Daemon,
          [
            "cog",
-           ["--platform=drm", "--platform-params=renderer=gles", "http://localhost:4000/"] ++
+           ["--platform=drm", "--platform-params=renderer=gles", KioskDemo.Settings.url()] ++
              Myelin.browser_args(),
            [
              env: cog_env,
