@@ -23,6 +23,63 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Use 1920x1080 on 4K displays with Wayland
+
+**What changed.** Weston uses a lower resolution for displays with more than 1920x1200 pixels. It
+prefers one with the same shape, so that the picture isn't stretched.
+
+**Why.** With its default settings, a Raspberry Pi 4 only shows 30 frames per second on a 4K
+television. It also has to draw four times as many pixels, and text and buttons are tiny.
+
+**How it was checked.** Tests choose a resolution from the list of a real 4K television. On a
+Raspberry Pi 400, Weston used 1024x768 on a 1280x1024 display when its configuration file said so.
+It hasn't been tried on a 4K display with this project yet.
+
+**Good to know.** The limit is `@max_resolution` in `KioskDemo.KioskSupervisor`. It has no effect
+with `drm`.
+
+**References**
+
+- [weston.ini](https://man.archlinux.org/man/weston.ini.5): the `mode` setting of an output.
+- [config.txt](https://www.raspberrypi.com/documentation/computers/config_txt.html): `hdmi_enable_4kp60`
+  is what a Raspberry Pi 4 needs for 60 frames per second in 4K.
+
+## Keep the page when the display is unplugged
+
+**What changed.** Weston keeps its screen while the display is unplugged. `KioskDemo.DisplayMonitor`
+restarts Weston when a different display is connected, so that its resolution is used.
+
+**Why.** Weston removed the screen, and crashed after the display was connected again. The page was
+loaded again then, and whatever the user had done on it was lost.
+
+**How it was checked.** On a Raspberry Pi 400, the kernel was told three times that the display was
+gone and then back, while the mouse moved, followed by a click. The page and all programs stayed.
+Without the fix, Weston crashed all three times. It hasn't been checked by pulling the real cable.
+
+**Good to know.** To repeat this over SSH, write `off` and then `detect` to
+`/sys/class/drm/card1-HDMI-A-2/status`. The numbers can be different on your device.
+
+**References**
+
+- [weston.ini](https://man.archlinux.org/man/weston.ini.5): the `force-on` setting is described in
+  [weston-drm](https://man.archlinux.org/man/weston-drm.7).
+
+## Wait for a display, and keep retrying
+
+**What changed.** The browser and Weston wait until a display is connected. A program that keeps
+failing is started again about once a second, forever.
+
+**Why.** Without a display, the programs exited. After a few tries, the application stopped and the
+device rebooted, again and again.
+
+**How it was checked.** Tests use a folder that looks like the kernel's. On a Raspberry Pi 400, the
+programs were started while the kernel was told that there's no display. Nothing failed, one message
+was logged, and the page opened when the display was back.
+
+**References**
+
+- [Supervisor](https://hexdocs.pm/elixir/Supervisor.html): `max_restarts` and `max_seconds`.
+
 ## Fix empty pages after visiting another website
 
 **What changed.** A small library is loaded into Cog, and replaces a faulty function of
@@ -70,7 +127,8 @@ pages.
 
 **Good to know.** Change the platform with `mix burn` or before a restart. After switching from
 `drm` to `wayland` while the device was running, Weston crashed once when the mouse moved. It
-started again by itself, and it didn't happen after a normal start.
+started again by itself. It was the crash that "Keep the page when the display is unplugged" is
+about, but that change wasn't tested with a switch of the platform.
 
 **What didn't work.** The first version of the test jumped straight to the button and clicked. The
 browser received the click at the top left of the page. Cog only learns the position when the
