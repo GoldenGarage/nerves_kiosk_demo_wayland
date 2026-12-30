@@ -1,7 +1,8 @@
 defmodule KioskDemo.QEMUAccessTest do
   @moduledoc """
-  Checks in a virtual machine that `NERVES_KIOSK_PASSWORD` and `NERVES_KIOSK_DEV_PAGES` work. See
-  `KioskDemo.QEMUTest` for how to run it. Its files are in `_build/qemu_access_test`.
+  Checks in a virtual machine that `NERVES_KIOSK_PASSWORD`, `NERVES_KIOSK_DEV_PAGES` and
+  `NERVES_KIOSK_DISTRIBUTION` work. See `KioskDemo.QEMUTest` for how to run it. Its files are in
+  `_build/qemu_access_test`.
   """
   use ExUnit.Case, async: false
 
@@ -13,7 +14,9 @@ defmodule KioskDemo.QEMUAccessTest do
   # Characters that a shell, fwup or the device could misunderstand
   @password ~S(a "b" 'c' $HOME ${x} \n #é=)
 
-  test "only the chosen password works, and developer pages are off" do
+  @epmd "IO.inspect({Node.alive?(), elem(:gen_tcp.connect({127, 0, 0, 1}, 4369, []), 0)})"
+
+  test "only the chosen password works, and there's no other access" do
     dir = Path.expand("_build/qemu_access_test")
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
@@ -33,9 +36,29 @@ defmodule KioskDemo.QEMUAccessTest do
     for path <- ["/gpio", "/dashboard", "/dev/dashboard/home"],
         do: assert({404, _} = get(vm, path))
 
+    # Other Erlang nodes can't connect
+    assert QEMU.run_code!(vm, @epmd) =~ "{false, :error}"
+
     # It can be changed without writing the card again
     QEMU.run_code!(vm, ~s[Nerves.Runtime.KV.put("kiosk_dev_pages", "true")])
     assert {200, _gpio} = get(vm, "/gpio")
+
+    # What the application does when it starts
+    QEMU.run_code!(vm, ~s[Nerves.Runtime.KV.put("kiosk_distribution", "true")])
+
+    QEMU.run_code!(vm, """
+    for spec <- KioskDemo.Distribution.child_specs() do
+      {:ok, _pid} = Supervisor.start_child(KioskDemo.Supervisor, Supervisor.child_spec(spec, id: :test))
+    end
+    """)
+
+    QEMU.wait_until!(vm, "the distribution", fn ->
+      QEMU.run_code!(vm, @epmd) =~ "{true, :ok}"
+    end)
+
+    cookie = QEMU.run_code!(vm, "IO.puts(Node.get_cookie())")
+    refute cookie =~ "nerves_is_awesome"
+    assert cookie =~ ~r/[\w-]{86}/
   end
 
   defp get(vm, path) do

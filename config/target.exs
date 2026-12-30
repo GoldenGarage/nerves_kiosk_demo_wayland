@@ -10,6 +10,9 @@ config :kiosk_demo, data_dir: "/data/kiosk_demo"
 # LiveDashboard and the GPIO page, if NERVES_KIOSK_DEV_PAGES wasn't set in `mix burn`
 config :kiosk_demo, dev_pages: false
 
+# Connections from other Erlang nodes, if NERVES_KIOSK_DISTRIBUTION wasn't set in `mix burn`
+config :kiosk_demo, distribution: false
+
 config :myelin,
   trusted_origins: ["http://localhost:4000"],
   scripts: %{
