@@ -24,6 +24,10 @@ config :logger, :default_handler, false
 # Advance the system clock on devices without real-time clocks.
 config :nerves, :erlinit, update_clock: true
 
+# KioskDemo.UdevdServer runs the real udevd, and only one program can manage /run/udev.
+# NervesUEvent starts first, so it doesn't notice udevd by itself.
+config :nerves_uevent, manage_udev: false
+
 # Configure the device for SSH IEx prompt access and firmware updates
 #
 # * See https://nerves-ssh.hexdocs.pm/readme.html for general SSH configuration
