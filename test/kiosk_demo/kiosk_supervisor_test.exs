@@ -26,4 +26,11 @@ defmodule KioskDemo.KioskSupervisorTest do
     assert "--socket=#{env["WAYLAND_DISPLAY"]}" in weston_args
     assert env["XDG_RUNTIME_DIR"] == weston_env["XDG_RUNTIME_DIR"]
   end
+
+  test "Weston's output is filtered" do
+    [_monitor, %{id: :weston, start: {_, _, [_, _, opts]}} | _rest] =
+      :wayland |> KioskSupervisor.child_specs(@url) |> Enum.map(&Supervisor.child_spec(&1, []))
+
+    assert opts[:logger_fun] == (&KioskDemo.WestonLog.log/1)
+  end
 end

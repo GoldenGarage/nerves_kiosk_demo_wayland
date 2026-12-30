@@ -16,6 +16,7 @@ defmodule KioskDemo.KioskSupervisor do
   alias KioskDemo.Resolution
   alias KioskDemo.Settings
   alias KioskDemo.WestonConfig
+  alias KioskDemo.WestonLog
 
   @runtime_dir "/run"
   @poll_ms 500
@@ -93,6 +94,7 @@ defmodule KioskDemo.KioskSupervisor do
     ]
 
     daemon(:weston, "weston", args,
+      logger_fun: &WestonLog.log/1,
       env: [{"XDG_RUNTIME_DIR", @runtime_dir}],
       wait_for: fn ->
         # After a crash, the old socket would make Cog start too early
