@@ -33,7 +33,7 @@ It's built in small steps that the original project can take one by one.
 | Everything that the original does | Works |
 | WiFi network chosen when writing the MicroSD card | Works, from the original |
 | Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Works in QEMU, not tried on a Raspberry Pi yet |
-| Mouse support with Wayland | Planned |
+| Mouse support with Wayland | Works in QEMU, not tried on a Raspberry Pi yet |
 | Secure defaults for public places | Planned |
 
 **Until the last row is done, don't connect this to a network that you don't trust.** The SSH
@@ -60,6 +60,9 @@ mix burn
 
 Without `NERVES_KIOSK_URL`, the kiosk shows its own home page, `http://localhost:4000/`. An
 outside page opens as soon as the device can reach it.
+
+For a touchscreen, or a display that nobody touches, `export NERVES_KIOSK_PLATFORM=drm` before
+`mix burn` draws directly to the display. That's faster, but the mouse doesn't work.
 
 `mix burn` erases the card, so check which one it asks about. These settings are only
 written to the card. They don't become part of the firmware file, and `mix upload` can't change

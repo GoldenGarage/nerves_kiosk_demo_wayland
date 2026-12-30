@@ -23,6 +23,37 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Use Wayland by default
+
+**What changed.** Without `NERVES_KIOSK_PLATFORM`, this fork uses Wayland.
+
+**Why.** A working mouse is its purpose. This is a commit of its own, so that the original project
+can take the choice without the new default.
+
+## Offer Wayland, so that the mouse works
+
+**What changed.** `NERVES_KIOSK_PLATFORM=wayland` starts Weston and runs the browser inside it.
+`drm` draws directly to the display, as before.
+
+**Why.** When Cog draws directly to the display, there's no pointer and clicks do nothing. Weston
+costs some speed, so it's a choice.
+
+**How it was checked.** In QEMU, the pointer appears, and a click on "Open GPIO Control" opens the
+page. That test is the separate commit "Check in QEMU that the mouse works with Wayland". It
+hasn't been tried on a Raspberry Pi yet.
+
+**What didn't work.** The first version of the test jumped straight to the button and clicked. The
+browser received the click at the top left of the page. Cog only learns the position when the
+pointer moves inside its window, so the test moves twice. People always do.
+
+**References**
+
+- [Use Cog's DRM backend for performance](https://github.com/nerves-web-kiosk/kiosk_demo/issues/55):
+  what Weston costs. One page went from 57 to 35 frames per second.
+- [Weston](https://wayland.pages.freedesktop.org/weston/): the compositor. Its kiosk shell shows
+  one program on the whole screen.
+- [Cog](https://igalia.github.io/cog/): its `wl` and `drm` platforms.
+
 ## Wait for the network before opening the kiosk's page
 
 **What changed.** The loading page shows "Waiting for example.com…" and tries again every two
