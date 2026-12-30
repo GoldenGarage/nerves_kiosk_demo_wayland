@@ -23,6 +23,33 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Free a page's memory when the kiosk leaves it
+
+**What changed.** The browser doesn't keep previous pages in memory anymore. `--enable-page-cache=false`
+turns off WebKit's page cache, and `c_src/wpe_process_cache_fix.c` turns off its cache for the processes
+of previous websites.
+
+**Why.** On a Raspberry Pi 400, the 3D circuit board on nerves-project.org uses 1.1 GB of graphics memory.
+It stayed in use after the kiosk had left the page. A page has run out of memory in that situation.
+
+**How it was checked.** On the Raspberry Pi 400, 3.2 GB were available after leaving nerves-project.org,
+instead of 1.9 GB. Without either of the two changes, the page's memory stayed in use. A test in QEMU
+checks that the old process ends, and fails without the library.
+
+**What didn't work.** Cog's `--doc-viewer` is meant to turn off both caches. WebKit 2.50 only looks at that
+setting when it creates its context, and Cog changes it later, so the processes stayed for five minutes.
+
+**Good to know.** Going back to a previous website loads it again. With 2 GB of memory or less, WebKit
+doesn't keep the processes anyway. The page that ran out of memory needed 1.9 GB itself, and that hasn't
+been explained, so it could happen again.
+
+**References**
+
+- [WebProcessCache.cpp](https://github.com/WebKit/WebKit/blob/webkitgtk-2.50.5/Source/WebKit/UIProcess/WebProcessCache.cpp):
+  when WebKit keeps a process, and for how long.
+- [WebKitSettings:enable-page-cache](https://webkitgtk.org/reference/webkit2gtk/stable/property.Settings.enable-page-cache.html):
+  what the page cache does.
+
 ## Open secure websites sooner after power-on
 
 **What changed.** With an `https` page in `NERVES_KIOSK_URL`, the loading page waits until the website's
