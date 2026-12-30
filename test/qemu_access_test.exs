@@ -18,8 +18,8 @@ defmodule KioskDemo.QEMUAccessTest do
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
 
-    settings = [{"NERVES_KIOSK_PASSWORD", @password}, {"NERVES_KIOSK_DEV_PAGES", "false"}]
-    vm = QEMU.start!(dir, settings)
+    # Developer pages are off by default
+    vm = QEMU.start!(dir, [{"NERVES_KIOSK_PASSWORD", @password}])
     on_exit(fn -> QEMU.stop(vm) end)
 
     QEMU.wait_until!(vm, "SSH", fn -> QEMU.login?(vm, @password) end, 20)

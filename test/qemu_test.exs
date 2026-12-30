@@ -20,7 +20,7 @@ defmodule KioskDemo.QEMUTest do
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
 
-    vm = QEMU.start!(dir)
+    vm = QEMU.start!(dir, [{"NERVES_KIOSK_DEV_PAGES", "true"}])
     on_exit(fn -> QEMU.stop(vm) end)
 
     wait_for_browser(vm)

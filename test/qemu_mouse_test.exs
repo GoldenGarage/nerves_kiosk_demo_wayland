@@ -19,7 +19,8 @@ defmodule KioskDemo.QEMUMouseTest do
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
 
-    vm = QEMU.start!(dir, [{"NERVES_KIOSK_PLATFORM", "wayland"}])
+    settings = [{"NERVES_KIOSK_PLATFORM", "wayland"}, {"NERVES_KIOSK_DEV_PAGES", "true"}]
+    vm = QEMU.start!(dir, settings)
     on_exit(fn -> QEMU.stop(vm) end)
 
     home =
