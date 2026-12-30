@@ -121,6 +121,11 @@ defmodule KioskDemo.KioskSupervisor do
     daemon(:dbus, "dbus-daemon", args, wait_for: fn -> Process.sleep(@restart_delay) end)
   end
 
+  # The page cache keeps previous pages with all of their graphics memory, to make "back" faster.
+  # A single page can use more than 1 GB, and the next page can then run out of memory. The
+  # processes of previous websites are kept too. See c_src/wpe_process_cache_fix.c.
+  @cog_options ["--enable-page-cache=false"]
+
   defp cog(args, env, wait_for_display) do
     env =
       [
@@ -128,7 +133,7 @@ defmodule KioskDemo.KioskSupervisor do
         {"DBUS_SESSION_BUS_ADDRESS", @dbus_session_bus_address}
       ] ++ env ++ browser_fix() ++ Myelin.browser_env()
 
-    daemon(:cog, "cog", args ++ Myelin.browser_args(),
+    daemon(:cog, "cog", args ++ @cog_options ++ Myelin.browser_args(),
       env: env,
       wait_for: fn ->
         Process.sleep(@restart_delay)
@@ -144,8 +149,12 @@ defmodule KioskDemo.KioskSupervisor do
   if Mix.target() == :host do
     defp browser_fix(), do: []
   else
-    @browser_fix "priv/native/#{Mix.target()}/wpe_dmabuf_fix.so"
-    defp browser_fix(), do: [{"LD_PRELOAD", Application.app_dir(:kiosk_demo, @browser_fix)}]
+    @browser_fixes ["wpe_dmabuf_fix.so", "wpe_process_cache_fix.so"]
+                   |> Enum.map(&"priv/native/#{Mix.target()}/#{&1}")
+    defp browser_fix(),
+      do: [
+        {"LD_PRELOAD", Enum.map_join(@browser_fixes, ":", &Application.app_dir(:kiosk_demo, &1))}
+      ]
   end
 
   defp daemon(id, command, args, opts) do

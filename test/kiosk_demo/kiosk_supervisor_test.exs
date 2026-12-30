@@ -18,6 +18,13 @@ defmodule KioskDemo.KioskSupervisorTest do
     refute is_map_key(env, "WAYLAND_DISPLAY")
   end
 
+  test "Cog doesn't keep previous pages in memory" do
+    for platform <- [:drm, :wayland] do
+      {:cog, "cog", args, _env} = platform |> programs() |> List.keyfind(:cog, 0)
+      assert "--enable-page-cache=false" in args
+    end
+  end
+
   test "Cog is a client of Weston with wayland" do
     assert [{:weston, "weston", weston_args, weston_env}, {:dbus, _, _, _}, {:cog, _, args, env}] =
              programs(:wayland)
