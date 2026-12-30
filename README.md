@@ -32,7 +32,7 @@ It's built in small steps that the original project can take one by one.
 |---|---|
 | Everything that the original does | Works |
 | WiFi network chosen when writing the MicroSD card | Works, from the original |
-| Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Works in QEMU, not tried on a Raspberry Pi yet |
+| Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Works in QEMU and on a Raspberry Pi 400 |
 | Mouse support with Wayland | Works on a Raspberry Pi 400 |
 | Keeps its page when the display is unplugged | Works on a Raspberry Pi 400, tested in software |
 | Display moved to the other HDMI port | Works on a Raspberry Pi 400. The kiosk starts again with its first page |

@@ -23,6 +23,25 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Open secure websites sooner after power-on
+
+**What changed.** With an `https` page in `NERVES_KIOSK_URL`, the loading page waits until the website's
+certificate has become valid. Before, it waited until `NervesTime` was synchronized, or for a minute.
+
+**Why.** On a Raspberry Pi 400, the website opened 61 seconds after the start. The clock had been right
+since about 28 seconds, but `NervesTime` only says so after more answers from the time servers.
+
+**How it was checked.** Tests use a certificate and a clock in the past. On the Raspberry Pi 400, the
+website was completely loaded after 18 to 19 seconds in 5 of 5 restarts.
+
+**Good to know.** The kiosk remembers the time when it's turned off, so its clock is often good enough
+before the time servers answer. The check only looks at the date. The browser still verifies the
+certificate. After a minute, the page opens in any case, so that the browser can show what's wrong.
+
+**References**
+
+- [public_key](https://www.erlang.org/doc/apps/public_key/public_key.html): how the certificate is read.
+
 ## Choose an SSH key in "mix burn"
 
 **What changed.** `NERVES_KIOSK_SSH_KEY` is a public key that can log in with SSH. If no password is
