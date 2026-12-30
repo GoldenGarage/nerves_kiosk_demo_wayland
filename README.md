@@ -33,7 +33,7 @@ It's built in small steps that the original project can take one by one.
 | Everything that the original does | Works |
 | WiFi network chosen when writing the MicroSD card | Works, from the original |
 | Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Works in QEMU, not tried on a Raspberry Pi yet |
-| Mouse support with Wayland | Works in QEMU, not tried on a Raspberry Pi yet |
+| Mouse support with Wayland | Works on a Raspberry Pi 400 |
 | Secure defaults for public places | Planned |
 
 **Until the last row is done, don't connect this to a network that you don't trust.** The SSH

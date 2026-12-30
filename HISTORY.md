@@ -23,6 +23,29 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Fix empty pages after visiting another website
+
+**What changed.** A small library is loaded into Cog, and replaces a faulty function of
+WPEBackend-fdo 1.16.1. The Makefile builds it for each device.
+
+**Why.** After the browser had shown an outside page, this application's pages stayed empty until
+the browser was restarted. `KioskDemo.nerves_project_org/0` and then `KioskDemo.home/0` was enough.
+It happens with `wayland` and with `drm`, so the original project has this problem too.
+
+**How it was checked.** On a Raspberry Pi 400, the browser opened the home page, an outside page and
+the home page again. Without the fix, the last page didn't connect to the application. With it, it
+did, on both platforms. QEMU doesn't show the problem, so there's no automatic test.
+
+**Good to know.** Remove this when the Nerves systems include a fixed WPEBackend-fdo.
+`c_src/wpe_dmabuf_fix.c` says what to remove.
+
+**References**
+
+- [Issue 207](https://github.com/Igalia/WPEBackend-fdo/issues/207): the cause, and the message
+  `Failed to bind wl_compositor` in the log.
+- [Pull request 208](https://github.com/Igalia/WPEBackend-fdo/pull/208): the proposed fix, which
+  was still open on 2026-12-29.
+
 ## Use Wayland by default
 
 **What changed.** Without `NERVES_KIOSK_PLATFORM`, this fork uses Wayland.
@@ -39,8 +62,15 @@ can take the choice without the new default.
 costs some speed, so it's a choice.
 
 **How it was checked.** In QEMU, the pointer appears, and a click on "Open GPIO Control" opens the
-page. That test is the separate commit "Check in QEMU that the mouse works with Wayland". It
-hasn't been tried on a Raspberry Pi yet.
+page. That test is the separate commit "Check in QEMU that the mouse works with Wayland".
+
+On a Raspberry Pi 400 with a 1280x1024 display, movements and clicks were written to the device
+file of its USB mouse. The browser received them at the right position, and buttons opened their
+pages.
+
+**Good to know.** Change the platform with `mix burn` or before a restart. After switching from
+`drm` to `wayland` while the device was running, Weston crashed once when the mouse moved. It
+started again by itself, and it didn't happen after a normal start.
 
 **What didn't work.** The first version of the test jumped straight to the button and clicked. The
 browser received the click at the top left of the page. Cog only learns the position when the
