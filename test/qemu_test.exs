@@ -60,6 +60,19 @@ defmodule KioskDemo.QEMUTest do
     assert output =~ "still here"
   end
 
+  test "only udevd manages input devices", %{vm: vm} do
+    output =
+      QEMU.run_code!(vm, """
+      children = Supervisor.which_children(NervesUEvent.Supervisor)
+      IO.inspect(List.keymember?(children, NervesUEvent.InputListener, 0), label: "NervesUEvent")
+      IO.inspect(File.lstat!("/run/udev/control").type, label: "control")
+      """)
+
+    assert output =~ "NervesUEvent: false"
+    # udevd creates a socket. NervesUEvent would create a regular file.
+    assert output =~ "control: :other"
+  end
+
   defp wait_for_browser(vm) do
     QEMU.wait_until!(vm, "the browser", fn ->
       QEMU.run_code!(vm, "IO.inspect(KioskDemo.Cog.ping())") =~ ":ok"
