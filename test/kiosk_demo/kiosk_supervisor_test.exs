@@ -1,0 +1,29 @@
+defmodule KioskDemo.KioskSupervisorTest do
+  use ExUnit.Case, async: true
+
+  alias KioskDemo.KioskSupervisor
+
+  @url "http://localhost:4000/"
+
+  defp programs(platform) do
+    for %{id: id, start: {MuonTrap.Daemon, :start_link, [command, args, opts]}} <-
+          KioskSupervisor.child_specs(platform, @url) do
+      {id, command, args, Map.new(opts[:env] || [])}
+    end
+  end
+
+  test "Cog draws directly to the display with drm" do
+    assert [{:dbus, _, _, _}, {:cog, "cog", args, env}] = programs(:drm)
+    assert ["--platform=drm", "--platform-params=renderer=gles", @url | _rest] = args
+    refute is_map_key(env, "WAYLAND_DISPLAY")
+  end
+
+  test "Cog is a client of Weston with wayland" do
+    assert [{:weston, "weston", weston_args, weston_env}, {:dbus, _, _, _}, {:cog, _, args, env}] =
+             programs(:wayland)
+
+    assert ["--platform=wl", @url | _rest] = args
+    assert "--socket=#{env["WAYLAND_DISPLAY"]}" in weston_args
+    assert env["XDG_RUNTIME_DIR"] == weston_env["XDG_RUNTIME_DIR"]
+  end
+end

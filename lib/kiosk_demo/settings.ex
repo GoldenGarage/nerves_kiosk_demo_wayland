@@ -6,9 +6,11 @@ defmodule KioskDemo.Settings do
   `config/provisioning.conf`. They aren't part of the firmware file, and firmware updates
   don't change them.
 
-  | Variable           | Meaning                                             |
-  | ------------------ | --------------------------------------------------- |
-  | `NERVES_KIOSK_URL` | The page to show, as an `http` or `https` address   |
+  | Variable                | Meaning                                                    |
+  | ----------------------- | ---------------------------------------------------------- |
+  | `NERVES_KIOSK_URL`      | The page to show, as an `http` or `https` address          |
+  | `NERVES_KIOSK_PLATFORM` | `drm` draws directly to the display, which is fast.        |
+  |                         | `wayland` uses a compositor, which is needed for a mouse.  |
   """
 
   alias Nerves.Runtime.KV
@@ -16,6 +18,11 @@ defmodule KioskDemo.Settings do
   require Logger
 
   @default_url "http://localhost:4000/"
+  @default_platform :drm
+  @platforms %{"drm" => :drm, "wayland" => :wayland}
+
+  @typedoc "How the browser reaches the display"
+  @type platform() :: :drm | :wayland
 
   @doc """
   Return the address of this application's own home page.
@@ -49,6 +56,33 @@ defmodule KioskDemo.Settings do
       true ->
         Logger.error("NERVES_KIOSK_URL isn't an http or https address: #{inspect(url)}")
         @default_url
+    end
+  end
+
+  @doc """
+  Return how the browser reaches the display.
+
+  ## Examples
+
+      iex> KioskDemo.Settings.platform(%{"kiosk_platform" => "wayland"})
+      :wayland
+      iex> KioskDemo.Settings.platform(%{})
+      :drm
+  """
+  @spec platform(%{optional(String.t()) => String.t()}) :: platform()
+  def platform(kv \\ KV.get_all()) do
+    name = String.trim(kv["kiosk_platform"] || "")
+
+    case @platforms do
+      %{^name => platform} ->
+        platform
+
+      _unknown when name == "" ->
+        @default_platform
+
+      _unknown ->
+        Logger.error("NERVES_KIOSK_PLATFORM isn't drm or wayland: #{inspect(name)}")
+        @default_platform
     end
   end
 

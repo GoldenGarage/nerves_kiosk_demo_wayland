@@ -21,6 +21,18 @@ defmodule KioskDemo.SettingsTest do
     assert Settings.url(%{"kiosk_url" => url}) == url
   end
 
+  test "chooses the platform" do
+    default = Settings.platform(%{})
+    assert Settings.platform(%{"kiosk_platform" => "drm"}) == :drm
+    assert Settings.platform(%{"kiosk_platform" => " wayland "}) == :wayland
+    assert Settings.platform(%{"kiosk_platform" => ""}) == default
+
+    log =
+      capture_log(fn -> assert Settings.platform(%{"kiosk_platform" => "x11"}) == default end)
+
+    assert log =~ "NERVES_KIOSK_PLATFORM"
+  end
+
   for url <- ["example.com", "file:///etc/shadow", "https://", "--help", "ht tp://x"] do
     test "refuses #{url}" do
       log =
