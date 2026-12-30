@@ -3,7 +3,8 @@ defmodule KioskDemo.QEMU do
   Runs the kiosk's firmware in a virtual machine for tests.
 
   It starts the firmware that `mix firmware` built for the `qemu_aarch64` target, and
-  controls it like a person at a device would: look at the screen, and run code over SSH.
+  controls it like a person at a device would: look at the screen, click, and run code over
+  SSH.
 
   This needs Linux on a 64-bit ARM computer, such as a Raspberry Pi 5, with QEMU, `fwup`, and
   permission to use `/dev/kvm` and `/dev/dri/renderD128`. Other computers have to emulate the
@@ -81,6 +82,12 @@ defmodule KioskDemo.QEMU do
     File.write!(Path.join(vm.dir, name <> ".png"), Screen.to_png(screen))
     screen
   end
+
+  @doc """
+  Click with the left mouse button.
+  """
+  @spec click!(t(), non_neg_integer(), non_neg_integer()) :: :ok
+  def click!(vm, x, y), do: Screen.click!(vnc_socket(vm), x, y)
 
   @doc """
   Run Elixir code on the device over SSH, and return what it printed.

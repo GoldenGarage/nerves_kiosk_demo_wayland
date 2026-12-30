@@ -4,7 +4,7 @@ defmodule KioskDemo.QEMU.Screen do
 
   This is the small part of the
   [Remote Framebuffer Protocol](https://www.rfc-editor.org/rfc/rfc6143) that's needed to take
-  a picture.
+  a picture and to click.
   """
 
   @enforce_keys [:width, :height, :pixels]
@@ -30,6 +30,25 @@ defmodule KioskDemo.QEMU.Screen do
       request_update(socket, width, height)
       pixels = receive_update(socket, width, height)
       %__MODULE__{width: width, height: height, pixels: pixels}
+    end)
+  end
+
+  @doc """
+  Move the mouse and click with the left button.
+
+  The mouse arrives in two steps, because Cog doesn't use the position where the pointer enters
+  its window. It would click at the top left without another movement.
+  """
+  @spec click!(Path.t(), non_neg_integer(), non_neg_integer()) :: :ok
+  def click!(socket_path, x, y) do
+    with_connection(socket_path, fn socket, _width, _height ->
+      for {buttons, distance} <- [{0, 10}, {0, 0}, {1, 0}, {0, 0}] do
+        position = <<max(x - distance, 0)::16, max(y - distance, 0)::16>>
+        :ok = :gen_tcp.send(socket, [<<5, buttons>>, position])
+        Process.sleep(200)
+      end
+
+      :ok
     end)
   end
 
