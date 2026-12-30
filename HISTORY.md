@@ -23,6 +23,36 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Run animations at full speed with Wayland
+
+**What changed.** Weston starts to draw each picture 15 ms before the display needs it, instead of
+7 ms. The setting is `repaint-window` in the file that `KioskDemo.WestonConfig` writes.
+
+**Why.** On a Raspberry Pi 400, animations ran at 30 frames per second. When Weston starts too late,
+it misses the display's next picture and has to wait for the one after that. After the mouse was
+moved, it was 60, because Weston skips a step while the mouse pointer is visible.
+
+**How it was checked.** An animated page counted its frames on a Raspberry Pi 400 with a 1280x1024
+display. Weston was started 8 times, with different values in turn:
+
+| `repaint-window` | Starts | Mouse not used yet | Mouse moving |
+|---|---|---|---|
+| 7 ms, Weston's default | 2 | 30 | 59 to 60 |
+| 10 ms | 2 | 58 to 60 | 60 |
+| 12 ms | 1 | 58 to 60 | 60 |
+| 15 ms | 3 | 58 to 60 | 60 |
+
+**Good to know.** 10 ms was enough here. 15 ms leaves time for displays with more pixels, which
+weren't measured. The disadvantage is that a picture can be up to 8 ms older when it's shown. `drm`
+doesn't use Weston, and had 60 frames per second before.
+
+**What didn't work.** The first idea was that Weston shows the browser's picture without drawing it
+until the mouse is moved. `weston-debug drm-backend` showed that it draws in both cases.
+
+**References**
+
+- [weston.ini](https://man.archlinux.org/man/weston.ini.5): the `repaint-window` setting.
+
 ## Drop Weston's messages about duplicate scroll events
 
 **What changed.** `KioskDemo.WestonLog` logs what Weston prints, except `unknown libinput event`
@@ -57,7 +87,8 @@ page ran at 59 frames per second while the messages were logged, so they don't s
   depends on where in memory a picture is, which changes with each start. Compare several starts.
 
 **Good to know.** With Wayland, animations only ran at 30 frames per second until the mouse was moved
-for the first time, and at 60 after that. It has nothing to do with these messages, and isn't solved.
+for the first time, and at 60 after that. It has nothing to do with these messages, and was solved
+in "Run animations at full speed with Wayland".
 
 **References**
 
