@@ -11,6 +11,7 @@ defmodule KioskDemo.Settings do
   | `NERVES_KIOSK_URL`      | The page to show, as an `http` or `https` address          |
   | `NERVES_KIOSK_PLATFORM` | `drm` draws directly to the display, which is fast.        |
   |                         | `wayland` uses a compositor, which is needed for a mouse.  |
+  | `NERVES_KIOSK_SSH_KEY`  | The public key for SSH. Without a password, only it works. |
   | `NERVES_KIOSK_PASSWORD` | The password for SSH. It's `kiosk` if nothing was chosen.  |
   | `NERVES_KIOSK_DEV_PAGES` | `true` or `false`, for LiveDashboard and the GPIO page.   |
   | `NERVES_KIOSK_DISTRIBUTION` | `true` or `false`, for connections from Erlang nodes.  |
@@ -91,19 +92,49 @@ defmodule KioskDemo.Settings do
   end
 
   @doc """
-  Check whether SSH has the public password, because no other one was chosen.
+  Check that every chosen SSH key is a public key. It's also true if there are none.
 
-  `config/runtime.exs` sets the chosen one.
+  ## Examples
+
+      iex> KioskDemo.Settings.valid_ssh_keys?(%{"kiosk_ssh_key" => "id_ed25519.pub"})
+      false
+      iex> KioskDemo.Settings.valid_ssh_keys?(%{})
+      true
+  """
+  @spec valid_ssh_keys?(%{optional(String.t()) => String.t()}) :: boolean()
+  def valid_ssh_keys?(kv \\ KV.get_all()), do: kv |> ssh_key_lines() |> Enum.all?(&public_key?/1)
+
+  defp ssh_key_lines(kv) do
+    (kv["kiosk_ssh_key"] || "")
+    |> String.split("\n")
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == ""))
+  end
+
+  defp public_key?(line) do
+    match?([{_key, _attributes} | _], :ssh_file.decode(line, :auth_keys))
+  rescue
+    _error -> false
+  end
+
+  @doc """
+  Check whether SSH has the public password, because no other one and no key was chosen.
+
+  `config/runtime.exs` sets what was chosen.
 
   ## Examples
 
       iex> KioskDemo.Settings.public_password?(%{"kiosk_password" => "correct horse"})
       false
+      iex> KioskDemo.Settings.public_password?(%{"kiosk_ssh_key" => "ssh-ed25519 AAAA"})
+      false
       iex> KioskDemo.Settings.public_password?(%{})
       true
   """
   @spec public_password?(%{optional(String.t()) => String.t()}) :: boolean()
-  def public_password?(kv \\ KV.get_all()), do: (kv["kiosk_password"] || "") == ""
+  def public_password?(kv \\ KV.get_all()) do
+    (kv["kiosk_password"] || "") == "" and ssh_key_lines(kv) == []
+  end
 
   @doc """
   Check whether LiveDashboard and the GPIO page are available.

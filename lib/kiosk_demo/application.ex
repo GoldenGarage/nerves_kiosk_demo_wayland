@@ -60,8 +60,13 @@ defmodule KioskDemo.Application do
 
       if KioskDemo.Settings.public_password?() do
         Logger.warning(
-          ~s(SSH has the public password "kiosk". Choose another with NERVES_KIOSK_PASSWORD.)
+          ~s(SSH has the public password "kiosk". Choose another with NERVES_KIOSK_PASSWORD, ) <>
+            "or a key with NERVES_KIOSK_SSH_KEY."
         )
+      end
+
+      if not KioskDemo.Settings.valid_ssh_keys?() do
+        Logger.error("NERVES_KIOSK_SSH_KEY isn't a public key, or one of its lines isn't")
       end
     end
   end
