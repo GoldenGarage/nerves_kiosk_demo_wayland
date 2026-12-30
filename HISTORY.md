@@ -23,6 +23,31 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Fill large displays when the kiosk starts
+
+**What changed.** The browser always starts on the loading page, which then opens the kiosk's page.
+Before, only websites were opened that way.
+
+**Why.** WebKit starts with a size of 1024x768. On a larger display, the lower right corner of the
+first page can stay black, until something there changes or another page is opened. The home page of
+this project isn't affected, but the page that you replace it with could be.
+
+**How it was checked.** On a Raspberry Pi 400 with a 1280x1024 display and Wayland, Weston took
+pictures of the first page. Two simple static pages had a black corner of 256x256 pixels in all 10
+starts. Through the loading page, the same pages filled the display in all 14 starts. A test checks
+that the browser starts on the loading page. This wasn't tried with `drm`.
+
+**What didn't work.** The home page never showed the problem, in 17 starts of the browser. It took a
+page without any changes after loading to see it. The virtual machine's display isn't high enough.
+
+**Good to know.** Weston only allows pictures when it's started with `--debug`. Then
+`weston-screenshooter` on the device saves one. Don't leave that on, because every program that uses
+Weston can take pictures then.
+
+**References**
+
+- [weston(1)](https://man.archlinux.org/man/weston.1): the `--debug` option.
+
 ## Use 1920x1080 on 4K displays with Wayland
 
 **What changed.** Weston uses a lower resolution for displays with more than 1920x1200 pixels. It
