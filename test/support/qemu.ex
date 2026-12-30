@@ -20,14 +20,15 @@ defmodule KioskDemo.QEMU do
   @width 1280
   @height 720
 
-  defstruct [:port, :os_pid, :dir, :ssh_port, :web_port]
+  defstruct [:port, :os_pid, :dir, :ssh_port, :web_port, password: "kiosk"]
 
   @type t() :: %__MODULE__{
           port: port(),
           os_pid: non_neg_integer(),
           dir: Path.t(),
           ssh_port: :inet.port_number(),
-          web_port: :inet.port_number()
+          web_port: :inet.port_number(),
+          password: String.t()
         }
 
   @doc """
@@ -50,6 +51,7 @@ defmodule KioskDemo.QEMU do
     File.write!(kernel, run!("unzip", ["-p", @firmware, "data/Image"]))
 
     vm = %__MODULE__{dir: dir, ssh_port: free_port(), web_port: free_port()}
+    vm = %{vm | password: Map.get(Map.new(settings), "NERVES_KIOSK_PASSWORD", vm.password)}
 
     port =
       Port.open(
@@ -94,23 +96,36 @@ defmodule KioskDemo.QEMU do
   """
   @spec run_code!(t(), String.t()) :: String.t()
   def run_code!(vm, code) do
-    {:ok, _started} = Application.ensure_all_started(:ssh)
-
-    {:ok, connection} =
-      :ssh.connect(~c"127.0.0.1", vm.ssh_port,
-        user: ~c"kiosk",
-        password: ~c"kiosk",
-        silently_accept_hosts: true,
-        save_accepted_host: false,
-        user_interaction: false,
-        auth_methods: ~c"password,keyboard-interactive"
-      )
-
+    {:ok, connection} = connect(vm, vm.password)
     {:ok, channel} = :ssh_connection.session_channel(connection, 10_000)
     :success = :ssh_connection.exec(connection, channel, String.to_charlist(code), 10_000)
     output = collect(connection, channel, "")
     :ok = :ssh.close(connection)
     output
+  end
+
+  @doc """
+  Check whether SSH accepts a password.
+  """
+  @spec login?(t(), String.t()) :: boolean()
+  def login?(vm, password) do
+    case connect(vm, password) do
+      {:ok, connection} -> :ssh.close(connection) == :ok
+      {:error, _reason} -> false
+    end
+  end
+
+  defp connect(vm, password) do
+    {:ok, _started} = Application.ensure_all_started(:ssh)
+
+    :ssh.connect(~c"127.0.0.1", vm.ssh_port,
+      user: ~c"kiosk",
+      password: String.to_charlist(password),
+      silently_accept_hosts: true,
+      save_accepted_host: false,
+      user_interaction: false,
+      auth_methods: ~c"password,keyboard-interactive"
+    )
   end
 
   @doc """
