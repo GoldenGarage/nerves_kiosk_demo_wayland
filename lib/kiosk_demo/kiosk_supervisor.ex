@@ -70,7 +70,7 @@ defmodule KioskDemo.KioskSupervisor do
       [
         {"XDG_RUNTIME_DIR", @runtime_dir},
         {"DBUS_SESSION_BUS_ADDRESS", @dbus_session_bus_address}
-      ] ++ env ++ Myelin.browser_env()
+      ] ++ env ++ browser_fix() ++ Myelin.browser_env()
 
     daemon(:cog, "cog", args ++ Myelin.browser_args(),
       env: env,
@@ -79,6 +79,15 @@ defmodule KioskDemo.KioskSupervisor do
         wait_for_display.()
       end
     )
+  end
+
+  # Without this, no page opens any more after the browser has shown another website.
+  # See c_src/wpe_dmabuf_fix.c.
+  if Mix.target() == :host do
+    defp browser_fix(), do: []
+  else
+    @browser_fix "priv/native/#{Mix.target()}/wpe_dmabuf_fix.so"
+    defp browser_fix(), do: [{"LD_PRELOAD", Application.app_dir(:kiosk_demo, @browser_fix)}]
   end
 
   defp daemon(id, command, args, opts) do
