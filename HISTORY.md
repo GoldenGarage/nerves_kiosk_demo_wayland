@@ -23,6 +23,50 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Wait for the network before opening the kiosk's page
+
+**What changed.** The loading page shows "Waiting for example.com…" and tries again every two
+seconds, until the website accepts connections. For `https`, it also waits until the clock is
+set, but at most a minute after the start.
+
+**Why.** The browser starts before the network does. An outside page showed an error then, and
+stayed there. A Raspberry Pi also doesn't know the time when it starts, and certificates are only
+valid for some time. Some networks block time servers, so the clock can't be required forever.
+
+**How it was checked.** In QEMU, a device started while its website was down. It showed the
+message, and opened the page after the website was started. That test is the separate commit
+"Check in QEMU that the kiosk opens the chosen page".
+
+**Good to know.** Only `NERVES_KIOSK_URL` is checked. Otherwise, others could use the loading
+page to find out what the device can reach. The page still shows an error if the network fails
+later.
+
+**References**
+
+- [nerves_time](https://hexdocs.pm/nerves_time/readme.html): how a device without a battery for
+  its clock gets the time.
+- [The refresh instruction](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/http-equiv):
+  how the page tries again without a script.
+
+## Choose the kiosk's page in "mix burn"
+
+**What changed.** `NERVES_KIOSK_URL` sets the page to show, and `KioskDemo.home/0` returns to it.
+
+**Why.** Showing another page needed a change in the code.
+
+**How it was checked.** Tests cover missing and unusable addresses, which lead to the
+application's own home page. Quotation marks, backslashes, `$` and `}` were written to a disk
+image and stayed the same.
+
+**Good to know.** The value is written to the MicroSD card, like the WiFi settings. It isn't part
+of the firmware file, so that file can be shared.
+
+**References**
+
+- [fwup](https://github.com/fwup-home/fwup): the program that writes the card. `\${NAME}` in
+  `config/provisioning.conf` is replaced when it does that, and `${NAME}` would be replaced when
+  the firmware is built.
+
 ## Add a Content Security Policy
 
 **What changed.** The browser refuses scripts that aren't part of the application. A script in a

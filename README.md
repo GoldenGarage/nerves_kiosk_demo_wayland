@@ -32,7 +32,7 @@ It's built in small steps that the original project can take one by one.
 |---|---|
 | Everything that the original does | Works |
 | WiFi network chosen when writing the MicroSD card | Works, from the original |
-| Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Planned |
+| Web page chosen when writing the MicroSD card (`NERVES_KIOSK_URL`) | Works in QEMU, not tried on a Raspberry Pi yet |
 | Mouse support with Wayland | Planned |
 | Secure defaults for public places | Planned |
 
@@ -52,11 +52,18 @@ export MIX_TARGET=rpi4  # or rpi5
 export MIX_ENV=prod
 mix setup
 mix firmware
-NERVES_WIFI_SSID='network' NERVES_WIFI_PASSPHRASE='passphrase' mix burn
+
+export NERVES_WIFI_SSID='network' NERVES_WIFI_PASSPHRASE='passphrase'
+export NERVES_KIOSK_URL='https://example.com/'
+mix burn
 ```
 
-`mix burn` erases the card, so check which one it asks about. The WiFi settings are only
-written to the card. They don't become part of the firmware file.
+Without `NERVES_KIOSK_URL`, the kiosk shows its own home page, `http://localhost:4000/`. An
+outside page opens as soon as the device can reach it.
+
+`mix burn` erases the card, so check which one it asks about. These settings are only
+written to the card. They don't become part of the firmware file, and `mix upload` can't change
+them.
 
 Then put the card into the Raspberry Pi, connect a display and turn it on.
 
