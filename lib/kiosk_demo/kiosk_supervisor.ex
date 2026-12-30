@@ -1,13 +1,30 @@
 defmodule KioskDemo.KioskSupervisor do
-  @moduledoc false
+  @moduledoc """
+  Runs the programs that put web pages on the screen.
+
+  The strategy is `:rest_for_one`, so if a program exits, the ones that depend on it are
+  restarted too. They wait for a display before they start.
+
+  When a program keeps failing, it's started again forever, about once a second. With the
+  usual limit of 3 restarts in 5 seconds, the application would stop and the device would
+  reboot. This way, SSH keeps working and you can find out what's wrong.
+  """
   use Supervisor
 
+  alias KioskDemo.Display
   alias KioskDemo.Settings
 
   @runtime_dir "/run"
   @poll_ms 500
+
+  # Three programs, at most one launch each per second
+  @restart_delay 1_000
+  @max_restarts 20
+  @max_seconds 5
+
   @max_retries 20
   @wayland_display "wayland-1"
+  @wayland_socket Path.join(@runtime_dir, @wayland_display)
   @drm_dir "/dev/dri"
   @drm_card_pattern ~r/^card[0-9]$/
   @dbus_socket_path "/run/dbus-session-bus"
@@ -24,7 +41,11 @@ defmodule KioskDemo.KioskSupervisor do
 
     Settings.platform()
     |> child_specs(KioskDemo.start_url())
-    |> Supervisor.init(strategy: :rest_for_one)
+    |> Supervisor.init(
+      strategy: :rest_for_one,
+      max_restarts: @max_restarts,
+      max_seconds: @max_seconds
+    )
   end
 
   @doc """
@@ -37,12 +58,16 @@ defmodule KioskDemo.KioskSupervisor do
   def child_specs(:drm, url) do
     [
       dbus(),
-      cog(["--platform=drm", "--platform-params=renderer=gles", url], [], &wait_for_card/0)
+      cog(["--platform=drm", "--platform-params=renderer=gles", url], [], &Display.wait/0)
     ]
   end
 
   def child_specs(:wayland, url) do
-    wait_for_weston = fn -> wait_for_path(Path.join(@runtime_dir, @wayland_display)) end
+    wait_for_weston = fn ->
+      # Weston logs that there's no display
+      Display.wait(log?: false)
+      wait_for_path(@wayland_socket)
+    end
 
     [
       weston(),
@@ -56,13 +81,19 @@ defmodule KioskDemo.KioskSupervisor do
 
     daemon(:weston, "weston", args,
       env: [{"XDG_RUNTIME_DIR", @runtime_dir}],
-      wait_for: &wait_for_card/0
+      wait_for: fn ->
+        # After a crash, the old socket would make Cog start too early
+        _ = File.rm(@wayland_socket)
+        Process.sleep(@restart_delay)
+        wait_for_card()
+        Display.wait()
+      end
     )
   end
 
   defp dbus() do
     args = ["--session", "--address=#{@dbus_session_bus_address}", "--nofork", "--syslog-only"]
-    daemon(:dbus, "dbus-daemon", args, [])
+    daemon(:dbus, "dbus-daemon", args, wait_for: fn -> Process.sleep(@restart_delay) end)
   end
 
   defp cog(args, env, wait_for_display) do
@@ -75,13 +106,15 @@ defmodule KioskDemo.KioskSupervisor do
     daemon(:cog, "cog", args ++ Myelin.browser_args(),
       env: env,
       wait_for: fn ->
+        Process.sleep(@restart_delay)
+        wait_for_card()
         wait_for_path(@dbus_socket_path)
         wait_for_display.()
       end
     )
   end
 
-  # Without this, no page opens any more after the browser has shown another website.
+  # Without this, the browser can crash when it leaves another website, and loses the next page.
   # See c_src/wpe_dmabuf_fix.c.
   if Mix.target() == :host do
     defp browser_fix(), do: []
