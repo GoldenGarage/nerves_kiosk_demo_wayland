@@ -18,7 +18,7 @@ defmodule KioskDemo.Settings do
   require Logger
 
   @default_url "http://localhost:4000/"
-  @default_platform :drm
+  @default_platform :wayland
   @platforms %{"drm" => :drm, "wayland" => :wayland}
 
   @typedoc "How the browser reaches the display"
@@ -64,10 +64,10 @@ defmodule KioskDemo.Settings do
 
   ## Examples
 
-      iex> KioskDemo.Settings.platform(%{"kiosk_platform" => "wayland"})
-      :wayland
-      iex> KioskDemo.Settings.platform(%{})
+      iex> KioskDemo.Settings.platform(%{"kiosk_platform" => "drm"})
       :drm
+      iex> KioskDemo.Settings.platform(%{})
+      :wayland
   """
   @spec platform(%{optional(String.t()) => String.t()}) :: platform()
   def platform(kv \\ KV.get_all()) do

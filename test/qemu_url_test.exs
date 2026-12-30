@@ -23,7 +23,13 @@ defmodule KioskDemo.QEMUURLTest do
     {:ok, port} = :inet.port(server)
     :ok = :gen_tcp.close(server)
 
-    vm = QEMU.start!(dir, [{"NERVES_KIOSK_URL", "http://10.0.2.2:#{port}#{@path}"}])
+    # The other tests use Wayland
+    settings = [
+      {"NERVES_KIOSK_URL", "http://10.0.2.2:#{port}#{@path}"},
+      {"NERVES_KIOSK_PLATFORM", "drm"}
+    ]
+
+    vm = QEMU.start!(dir, settings)
     on_exit(fn -> QEMU.stop(vm) end)
 
     waiting =
