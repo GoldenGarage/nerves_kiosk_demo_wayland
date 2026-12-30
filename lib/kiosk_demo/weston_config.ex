@@ -13,23 +13,33 @@ defmodule KioskDemo.WestonConfig do
 
   The disadvantage is that Weston doesn't adapt to a different display.
   `KioskDemo.DisplayMonitor` restarts it in that case.
+
+  The file also has the resolution, if it isn't the display's own choice. See
+  `KioskDemo.Resolution`.
   """
 
   @doc """
-  Return the contents of the file for these connectors.
+  Return the contents of the file for these connectors and their modes.
+
+  A mode is a name such as `"1920x1080"`, or `nil` for the display's own choice. Weston also
+  uses that if it doesn't know the mode.
 
   Only list the connectors that have a display. Weston would also create a screen for the
   others, and might show the page there.
 
   ## Examples
 
-      iex> KioskDemo.WestonConfig.render(["HDMI-A-2"])
+      iex> KioskDemo.WestonConfig.render(%{"HDMI-A-2" => nil})
       "[output]\\nname=HDMI-A-2\\nforce-on=true\\n"
-      iex> KioskDemo.WestonConfig.render([])
+      iex> KioskDemo.WestonConfig.render(%{"HDMI-A-2" => "1920x1080"})
+      "[output]\\nname=HDMI-A-2\\nforce-on=true\\nmode=1920x1080\\n"
+      iex> KioskDemo.WestonConfig.render(%{})
       ""
   """
-  @spec render([String.t()]) :: String.t()
-  def render(connectors) do
-    Enum.map_join(connectors, "\n", &"[output]\nname=#{&1}\nforce-on=true\n")
+  @spec render(%{String.t() => String.t() | nil}) :: String.t()
+  def render(outputs) do
+    Enum.map_join(outputs, "\n", fn {connector, mode} ->
+      "[output]\nname=#{connector}\nforce-on=true\n" <> if(mode, do: "mode=#{mode}\n", else: "")
+    end)
   end
 end

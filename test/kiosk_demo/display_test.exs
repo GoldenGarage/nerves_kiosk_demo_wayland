@@ -30,6 +30,15 @@ defmodule KioskDemo.DisplayTest do
     assert Display.list(dir) == %{"HDMI-A-2" => <<0, 255>>}
   end
 
+  test "modes/2 returns the connector's modes in order", %{tmp_dir: dir} do
+    connector(dir, "card0-HDMI-A-1", "connected")
+    assert Display.modes(dir, "HDMI-A-1") == []
+
+    File.write!(Path.join(dir, "card0-HDMI-A-1/modes"), "3840x2160\n1920x1080\n")
+    assert Display.modes(dir, "HDMI-A-1") == ["3840x2160", "1920x1080"]
+    assert Display.modes(dir, "HDMI-A-2") == []
+  end
+
   test "identify/2 only probes displays without an EDID", %{tmp_dir: dir} do
     connector(dir, "card0-HDMI-A-1", "connected")
     connector(dir, "card0-HDMI-A-2", "connected")

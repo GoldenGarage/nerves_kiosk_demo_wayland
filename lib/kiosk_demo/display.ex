@@ -51,6 +51,18 @@ defmodule KioskDemo.Display do
   end
 
   @doc """
+  Return the names of the modes that a connector's display supports, such as
+  `"1920x1080"`. The display's own choice comes first.
+  """
+  @spec modes(Path.t(), String.t()) :: [String.t()]
+  def modes(status_dir, connector) do
+    [status_dir, "card*-#{connector}", "modes"]
+    |> Path.join()
+    |> Path.wildcard()
+    |> Enum.flat_map(&(&1 |> File.read!() |> String.split("\n", trim: true)))
+  end
+
+  @doc """
   Ask the kernel to look at a connector again, which updates the EDID.
   """
   @spec probe(Path.t(), String.t()) :: :ok

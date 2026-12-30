@@ -13,6 +13,7 @@ defmodule KioskDemo.KioskSupervisor do
 
   alias KioskDemo.Display
   alias KioskDemo.DisplayMonitor
+  alias KioskDemo.Resolution
   alias KioskDemo.Settings
   alias KioskDemo.WestonConfig
 
@@ -26,6 +27,8 @@ defmodule KioskDemo.KioskSupervisor do
 
   @max_retries 20
   @wayland_display "wayland-1"
+  # Displays with more pixels use a lower resolution, usually 1920x1080
+  @max_resolution {1920, 1200}
   @weston_config Path.join(@runtime_dir, "weston.ini")
   @wayland_socket Path.join(@runtime_dir, @wayland_display)
   @drm_dir "/dev/dri"
@@ -97,10 +100,18 @@ defmodule KioskDemo.KioskSupervisor do
         Process.sleep(@restart_delay)
         wait_for_card()
         Display.wait()
-        connectors = Display.status_dir() |> Display.identify() |> Map.keys()
-        File.write!(@weston_config, WestonConfig.render(connectors))
+        File.write!(@weston_config, WestonConfig.render(outputs()))
       end
     )
+  end
+
+  # The modes are only complete if the display has been identified
+  defp outputs() do
+    status_dir = Display.status_dir()
+
+    Map.new(Display.identify(status_dir), fn {connector, _edid} ->
+      {connector, status_dir |> Display.modes(connector) |> Resolution.choose(@max_resolution)}
+    end)
   end
 
   defp dbus() do
