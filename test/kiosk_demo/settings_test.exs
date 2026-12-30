@@ -33,6 +33,15 @@ defmodule KioskDemo.SettingsTest do
     assert log =~ "NERVES_KIOSK_PLATFORM"
   end
 
+  test "developer pages" do
+    assert Settings.dev_pages?(%{"kiosk_dev_pages" => " true "})
+    refute Settings.dev_pages?(%{"kiosk_dev_pages" => "false"})
+    assert Settings.dev_pages?(%{"kiosk_dev_pages" => ""}) == Settings.dev_pages?(%{})
+
+    log = capture_log(fn -> refute Settings.dev_pages?(%{"kiosk_dev_pages" => "no"}) end)
+    assert log =~ "NERVES_KIOSK_DEV_PAGES"
+  end
+
   for url <- ["example.com", "file:///etc/shadow", "https://", "--help", "ht tp://x"] do
     test "refuses #{url}" do
       log =

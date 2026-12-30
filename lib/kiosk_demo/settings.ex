@@ -12,6 +12,7 @@ defmodule KioskDemo.Settings do
   | `NERVES_KIOSK_PLATFORM` | `drm` draws directly to the display, which is fast.        |
   |                         | `wayland` uses a compositor, which is needed for a mouse.  |
   | `NERVES_KIOSK_PASSWORD` | The password for SSH. It's `kiosk` if nothing was chosen.  |
+  | `NERVES_KIOSK_DEV_PAGES` | `true` or `false`, for LiveDashboard and the GPIO page.   |
   """
 
   alias Nerves.Runtime.KV
@@ -101,6 +102,37 @@ defmodule KioskDemo.Settings do
   """
   @spec public_password?(%{optional(String.t()) => String.t()}) :: boolean()
   def public_password?(kv \\ KV.get_all()), do: (kv["kiosk_password"] || "") == ""
+
+  @doc """
+  Check whether LiveDashboard and the GPIO page are available.
+
+  If nothing was chosen, it's the value of `config :kiosk_demo, dev_pages: true`. They aren't
+  available if the setting can't be understood.
+
+  ## Examples
+
+      iex> KioskDemo.Settings.dev_pages?(%{"kiosk_dev_pages" => "true"})
+      true
+      iex> KioskDemo.Settings.dev_pages?(%{"kiosk_dev_pages" => "false"})
+      false
+  """
+  @spec dev_pages?(%{optional(String.t()) => String.t()}) :: boolean()
+  def dev_pages?(kv \\ KV.get_all()) do
+    case String.trim(kv["kiosk_dev_pages"] || "") do
+      "" ->
+        Application.get_env(:kiosk_demo, :dev_pages, true)
+
+      "true" ->
+        true
+
+      "false" ->
+        false
+
+      other ->
+        Logger.error("NERVES_KIOSK_DEV_PAGES isn't true or false: #{inspect(other)}")
+        false
+    end
+  end
 
   defp web_url?(url) do
     case URI.new(url) do

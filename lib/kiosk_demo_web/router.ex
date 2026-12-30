@@ -11,6 +11,10 @@ defmodule KioskDemoWeb.Router do
     plug KioskDemoWeb.Plugs.ContentSecurityPolicy
   end
 
+  pipeline :dev_pages do
+    plug KioskDemoWeb.Plugs.DevPages
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
   end
@@ -19,9 +23,18 @@ defmodule KioskDemoWeb.Router do
     pipe_through :browser
 
     live "/", HomeLive
-    live "/dashboard", DashboardLive
-    live "/gpio", GPIOLive
     get "/loading", LoadingController, :show
+  end
+
+  scope "/", KioskDemoWeb do
+    pipe_through [:dev_pages, :browser]
+
+    # An open page can move to another one of the same live_session without a new request, which
+    # would skip the pipelines. So these have a live_session of their own.
+    live_session :dev_pages do
+      live "/dashboard", DashboardLive
+      live "/gpio", GPIOLive
+    end
   end
 
   # Other scopes may use custom stacks.
@@ -34,7 +47,7 @@ defmodule KioskDemoWeb.Router do
   import Phoenix.LiveDashboard.Router
 
   scope "/dev" do
-    pipe_through :browser
+    pipe_through [:dev_pages, :browser]
 
     live_dashboard "/dashboard",
       metrics: KioskDemoWeb.Telemetry,

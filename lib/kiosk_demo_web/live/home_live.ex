@@ -20,6 +20,7 @@ defmodule KioskDemoWeb.HomeLive do
       |> assign(:hostname, to_string(name))
       |> assign(:system_info, system_info)
       |> assign(:public_password?, KioskDemo.Settings.public_password?())
+      |> assign(:dev_pages?, KioskDemo.Settings.dev_pages?())
 
     {:ok, socket}
   end
@@ -146,7 +147,10 @@ defmodule KioskDemoWeb.HomeLive do
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="card-hover rounded-2xl bg-white shadow-md p-6 border border-slate-200">
+            <div
+              :if={@dev_pages?}
+              class="card-hover rounded-2xl bg-white shadow-md p-6 border border-slate-200"
+            >
               <div class="flex items-center gap-3 mb-4">
                 <div class="icon-container dashboard">
                   <.icon name="hero-chart-bar" class="size-6 text-white" />
@@ -165,7 +169,10 @@ defmodule KioskDemoWeb.HomeLive do
               </a>
             </div>
 
-            <div class="card-hover rounded-2xl bg-white shadow-md p-6 border border-slate-200">
+            <div
+              :if={@dev_pages?}
+              class="card-hover rounded-2xl bg-white shadow-md p-6 border border-slate-200"
+            >
               <div class="flex items-center gap-3 mb-4">
                 <div class="icon-container gpio">
                   <.icon name="hero-bolt" class="size-6 text-white" />
