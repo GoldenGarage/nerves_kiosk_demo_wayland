@@ -12,7 +12,9 @@ defmodule KioskDemo.KioskSupervisor do
   use Supervisor
 
   alias KioskDemo.Display
+  alias KioskDemo.DisplayMonitor
   alias KioskDemo.Settings
+  alias KioskDemo.WestonConfig
 
   @runtime_dir "/run"
   @poll_ms 500
@@ -24,6 +26,7 @@ defmodule KioskDemo.KioskSupervisor do
 
   @max_retries 20
   @wayland_display "wayland-1"
+  @weston_config Path.join(@runtime_dir, "weston.ini")
   @wayland_socket Path.join(@runtime_dir, @wayland_display)
   @drm_dir "/dev/dri"
   @drm_card_pattern ~r/^card[0-9]$/
@@ -52,6 +55,7 @@ defmodule KioskDemo.KioskSupervisor do
   Return the programs in start order.
 
   With `:wayland`, Weston owns the display and the input devices, and Cog is its only client.
+  `KioskDemo.DisplayMonitor` comes first, because Weston has to restart for a different display.
   With `:drm`, Cog owns the display. It ignores the mouse then.
   """
   @spec child_specs(Settings.platform(), String.t()) :: [Supervisor.child_spec()]
@@ -70,6 +74,7 @@ defmodule KioskDemo.KioskSupervisor do
     end
 
     [
+      {DisplayMonitor, status_dir: Display.status_dir()},
       weston(),
       dbus(),
       cog(["--platform=wl", url], [{"WAYLAND_DISPLAY", @wayland_display}], wait_for_weston)
@@ -77,7 +82,12 @@ defmodule KioskDemo.KioskSupervisor do
   end
 
   defp weston() do
-    args = ["--shell=kiosk-shell.so", "--socket=#{@wayland_display}", "--continue-without-input"]
+    args = [
+      "--shell=kiosk-shell.so",
+      "--socket=#{@wayland_display}",
+      "--config=#{@weston_config}",
+      "--continue-without-input"
+    ]
 
     daemon(:weston, "weston", args,
       env: [{"XDG_RUNTIME_DIR", @runtime_dir}],
@@ -87,6 +97,8 @@ defmodule KioskDemo.KioskSupervisor do
         Process.sleep(@restart_delay)
         wait_for_card()
         Display.wait()
+        connectors = Display.status_dir() |> Display.identify() |> Map.keys()
+        File.write!(@weston_config, WestonConfig.render(connectors))
       end
     )
   end

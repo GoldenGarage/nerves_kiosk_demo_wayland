@@ -1,0 +1,13 @@
+defmodule KioskDemo.WestonConfigTest do
+  use ExUnit.Case, async: true
+
+  alias KioskDemo.WestonConfig
+
+  doctest WestonConfig
+
+  test "has a section for each connector" do
+    assert WestonConfig.render(["DSI-1", "HDMI-A-1"]) ==
+             "[output]\nname=DSI-1\nforce-on=true\n\n" <>
+               "[output]\nname=HDMI-A-1\nforce-on=true\n"
+  end
+end

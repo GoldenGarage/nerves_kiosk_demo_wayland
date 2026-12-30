@@ -6,6 +6,8 @@ defmodule KioskDemo.DisplayTest do
 
   alias KioskDemo.Display
 
+  doctest Display
+
   @moduletag :tmp_dir
 
   defp connector(dir, name, status) do
@@ -14,15 +16,36 @@ defmodule KioskDemo.DisplayTest do
     File.write!(Path.join(path, "status"), status <> "\n")
   end
 
-  test "connectors/1 finds displays, but not the writeback connector", %{tmp_dir: dir} do
-    assert Display.connectors(Path.join(dir, "missing")) == []
+  test "list/1 finds displays, but not the writeback connector", %{tmp_dir: dir} do
+    assert Display.list(Path.join(dir, "missing")) == %{}
 
     connector(dir, "card1-HDMI-A-1", "disconnected")
     connector(dir, "card1-Writeback-1", "connected")
-    assert Display.connectors(dir) == []
+    assert Display.list(dir) == %{}
 
     connector(dir, "card1-HDMI-A-2", "connected")
-    assert Display.connectors(dir) == ["HDMI-A-2"]
+    assert Display.list(dir) == %{"HDMI-A-2" => ""}
+
+    File.write!(Path.join(dir, "card1-HDMI-A-2/edid"), <<0, 255>>)
+    assert Display.list(dir) == %{"HDMI-A-2" => <<0, 255>>}
+  end
+
+  test "identify/2 only probes displays without an EDID", %{tmp_dir: dir} do
+    connector(dir, "card0-HDMI-A-1", "connected")
+    connector(dir, "card0-HDMI-A-2", "connected")
+    File.write!(Path.join(dir, "card0-HDMI-A-2/edid"), "known")
+
+    probe = fn ^dir, "HDMI-A-1" -> File.write!(Path.join(dir, "card0-HDMI-A-1/edid"), "new") end
+    assert Display.identify(dir, probe) == %{"HDMI-A-1" => "new", "HDMI-A-2" => "known"}
+  end
+
+  test "probe/2 only asks for the given connector", %{tmp_dir: dir} do
+    connector(dir, "card0-HDMI-A-1", "connected")
+    connector(dir, "card0-HDMI-A-2", "connected")
+
+    assert Display.probe(dir, "HDMI-A-1") == :ok
+    assert File.read!(Path.join(dir, "card0-HDMI-A-1/status")) == "detect"
+    assert File.read!(Path.join(dir, "card0-HDMI-A-2/status")) == "connected\n"
   end
 
   describe "wait/1" do
