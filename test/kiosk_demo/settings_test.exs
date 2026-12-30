@@ -35,7 +35,8 @@ defmodule KioskDemo.SettingsTest do
 
   for {function, key, variable} <- [
         {:dev_pages?, "kiosk_dev_pages", "NERVES_KIOSK_DEV_PAGES"},
-        {:distribution?, "kiosk_distribution", "NERVES_KIOSK_DISTRIBUTION"}
+        {:distribution?, "kiosk_distribution", "NERVES_KIOSK_DISTRIBUTION"},
+        {:lan_access?, "kiosk_lan_access", "NERVES_KIOSK_LAN_ACCESS"}
       ] do
     test "#{function} is true, false or the default" do
       check = fn kv -> apply(Settings, unquote(function), [kv]) end

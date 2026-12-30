@@ -9,6 +9,7 @@ defmodule KioskDemo.Application do
   def start(_type, _args) do
     setup_wifi()
     warn_about_password()
+    limit_web_server()
 
     children =
       [
@@ -85,6 +86,15 @@ defmodule KioskDemo.Application do
     if config[:secret_key_base],
       do: [],
       else: [secret_key_base: KioskDemo.Secret.fetch("secret_key_base")]
+  end
+
+  # This changes the configuration, because it has priority over the options of the endpoint
+  defp limit_web_server() do
+    if not KioskDemo.Settings.lan_access?() do
+      config = Application.get_env(:kiosk_demo, KioskDemoWeb.Endpoint, [])
+      http = Keyword.put(config[:http] || [], :ip, {127, 0, 0, 1})
+      Application.put_env(:kiosk_demo, KioskDemoWeb.Endpoint, Keyword.put(config, :http, http))
+    end
   end
 
   if Mix.target() == :host do

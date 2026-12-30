@@ -14,6 +14,7 @@ defmodule KioskDemo.Settings do
   | `NERVES_KIOSK_PASSWORD` | The password for SSH. It's `kiosk` if nothing was chosen.  |
   | `NERVES_KIOSK_DEV_PAGES` | `true` or `false`, for LiveDashboard and the GPIO page.   |
   | `NERVES_KIOSK_DISTRIBUTION` | `true` or `false`, for connections from Erlang nodes.  |
+  | `NERVES_KIOSK_LAN_ACCESS` | `true` or `false`, for opening the pages from the network. |
   """
 
   alias Nerves.Runtime.KV
@@ -138,6 +139,24 @@ defmodule KioskDemo.Settings do
   @spec distribution?(%{optional(String.t()) => String.t()}) :: boolean()
   def distribution?(kv \\ KV.get_all()) do
     allowed?(kv["kiosk_distribution"], :distribution, "NERVES_KIOSK_DISTRIBUTION")
+  end
+
+  @doc """
+  Check whether other devices on the network can open this application's pages.
+
+  If nothing was chosen, it's the value of `config :kiosk_demo, lan_access: true`. They can't if
+  the setting can't be understood.
+
+  ## Examples
+
+      iex> KioskDemo.Settings.lan_access?(%{"kiosk_lan_access" => "true"})
+      true
+      iex> KioskDemo.Settings.lan_access?(%{"kiosk_lan_access" => "false"})
+      false
+  """
+  @spec lan_access?(%{optional(String.t()) => String.t()}) :: boolean()
+  def lan_access?(kv \\ KV.get_all()) do
+    allowed?(kv["kiosk_lan_access"], :lan_access, "NERVES_KIOSK_LAN_ACCESS")
   end
 
   defp allowed?(value, default_key, variable) do
