@@ -27,6 +27,26 @@ defmodule KioskDemo.QEMUTest do
     {:ok, vm: vm}
   end
 
+  test "a page's process ends when the kiosk leaves the page", %{vm: vm} do
+    QEMU.run_code!(vm, ~s|KioskDemo.change_url("http://localhost:4000/gpio")|)
+    wait_for_page(vm, "first-site")
+    old = page_process(vm)
+
+    # For the browser, this is a different website
+    QEMU.run_code!(vm, ~s|KioskDemo.change_url("http://127.0.0.1:4000/gpio")|)
+
+    QEMU.wait_until!(
+      vm,
+      "the end of the old page's process",
+      fn ->
+        QEMU.run_code!(vm, ~s|IO.puts("running: \#{File.exists?("#{old}")}")|) =~ "running: false"
+      end,
+      30
+    )
+
+    assert page_process(vm) != old
+  end
+
   test "shows the home page, and opens another one", %{vm: vm} do
     QEMU.run_code!(vm, "KioskDemo.home()")
     home = wait_for_page(vm, "home")
@@ -77,6 +97,24 @@ defmodule KioskDemo.QEMUTest do
     QEMU.wait_until!(vm, "the browser", fn ->
       QEMU.run_code!(vm, "IO.inspect(KioskDemo.Cog.ping())") =~ ":ok"
     end)
+  end
+
+  # The browser also has a small process that's ready for the next page
+  defp page_process(vm) do
+    output =
+      QEMU.run_code!(vm, """
+      for comm <- Path.wildcard("/proc/[0-9]*/comm"),
+          File.read(comm) == {:ok, "WPEWebProcess\\n"},
+          {:ok, statm} <- [File.read(Path.join(Path.dirname(comm), "statm"))] do
+        {statm |> String.split() |> Enum.at(1) |> String.to_integer(), Path.dirname(comm)}
+      end
+      |> Enum.max()
+      |> elem(1)
+      |> then(&IO.puts("process: " <> &1))
+      """)
+
+    [_, process] = Regex.run(~r"process: (/proc/\d+)", output)
+    process
   end
 
   # The loading page and a blank screen only have a few colors

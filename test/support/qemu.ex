@@ -182,7 +182,8 @@ defmodule KioskDemo.QEMU do
   defp args(vm, disk, kernel) do
     [
       ["-machine", "virt", "-accel", "kvm", "-accel", "tcg", "-cpu", "max"],
-      ["-smp", "4", "-m", "2G", "-monitor", "none", "-serial", "file:#{serial_log(vm)}"],
+      # With 2 GB, WebKit keeps fewer pages in memory than on most devices
+      ["-smp", "4", "-m", "3G", "-monitor", "none", "-serial", "file:#{serial_log(vm)}"],
       ["-kernel", kernel],
       ["-append", "root=/dev/vda1 rootfstype=squashfs console=ttyAMA0"],
       ["-global", "virtio-mmio.force-legacy=false"],
