@@ -13,6 +13,9 @@ config :kiosk_demo, dev_pages: false
 # Connections from other Erlang nodes, if NERVES_KIOSK_DISTRIBUTION wasn't set in `mix burn`
 config :kiosk_demo, distribution: false
 
+# Opening the pages from the network, if NERVES_KIOSK_LAN_ACCESS wasn't set in `mix burn`
+config :kiosk_demo, lan_access: false
+
 config :myelin,
   trusted_origins: ["http://localhost:4000"],
   scripts: %{

@@ -1,7 +1,7 @@
 defmodule KioskDemo.QEMUAccessTest do
   @moduledoc """
-  Checks in a virtual machine that `NERVES_KIOSK_PASSWORD`, `NERVES_KIOSK_DEV_PAGES` and
-  `NERVES_KIOSK_DISTRIBUTION` work. See `KioskDemo.QEMUTest` for how to run it. Its files are in
+  Checks in a virtual machine that `NERVES_KIOSK_PASSWORD`, `NERVES_KIOSK_DEV_PAGES`,
+  `NERVES_KIOSK_DISTRIBUTION` and `NERVES_KIOSK_LAN_ACCESS` work. See `KioskDemo.QEMUTest` for how to run it. Its files are in
   `_build/qemu_access_test`.
   """
   use ExUnit.Case, async: false
@@ -17,18 +17,11 @@ defmodule KioskDemo.QEMUAccessTest do
   @epmd "IO.inspect({Node.alive?(), elem(:gen_tcp.connect({127, 0, 0, 1}, 4369, []), 0)})"
 
   test "only the chosen password works, and there's no other access" do
-    dir = Path.expand("_build/qemu_access_test")
-    File.rm_rf!(dir)
-    File.mkdir_p!(dir)
-
-    # Developer pages are off by default
-    vm = QEMU.start!(dir, [{"NERVES_KIOSK_PASSWORD", @password}])
-    on_exit(fn -> QEMU.stop(vm) end)
-
-    QEMU.wait_until!(vm, "SSH", fn -> QEMU.login?(vm, @password) end, 20)
+    vm = start([{"NERVES_KIOSK_PASSWORD", @password}])
     refute QEMU.login?(vm, "kiosk")
     refute QEMU.login?(vm, "")
 
+    assert {:error, _reason} = get_from_network(vm, "/")
     assert {200, home} = get(vm, "/")
     refute home =~ "Default password"
     refute home =~ "/gpio"
@@ -61,10 +54,63 @@ defmodule KioskDemo.QEMUAccessTest do
     assert cookie =~ ~r/[\w-]{86}/
   end
 
-  defp get(vm, path) do
+  test "the network can open the pages if that's turned on" do
+    vm = start([{"NERVES_KIOSK_LAN_ACCESS", "true"}])
+    assert {200, home} = get_from_network(vm, "/")
+    assert home =~ "Default password"
+  end
+
+  test "other websites can't connect to LiveView" do
+    vm = start([])
+    assert {101, _} = get(vm, "/live/websocket?vsn=2.0.0", upgrade("http://localhost:4000"))
+    assert {403, _} = get(vm, "/live/websocket?vsn=2.0.0", upgrade("https://example.com"))
+  end
+
+  defp start(settings) do
+    dir = Path.expand("_build/qemu_access_test")
+    File.rm_rf!(dir)
+    File.mkdir_p!(dir)
+
+    vm = QEMU.start!(dir, settings)
+    on_exit(fn -> QEMU.stop(vm) end)
+    vm
+  end
+
+  defp upgrade(origin) do
+    "origin: #{origin}\r\nconnection: upgrade\r\nupgrade: websocket\r\n" <>
+      "sec-websocket-version: 13\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+  end
+
+  # Like the kiosk's own browser, from inside the virtual machine
+  defp get(vm, path, headers \\ "connection: close\r\n") do
+    request = "GET #{path} HTTP/1.1\r\nhost: localhost:4000\r\n#{headers}\r\n"
+
+    answer =
+      QEMU.run_code!(vm, """
+      {:ok, socket} = :gen_tcp.connect({127, 0, 0, 1}, 4000, [:binary, active: false])
+      :ok = :gen_tcp.send(socket, #{inspect(request)})
+      read = fn read, acc ->
+        case :gen_tcp.recv(socket, 0, 3000) do
+          {:ok, data} -> read.(read, acc <> data)
+          {:error, _closed_or_timeout} -> acc
+        end
+      end
+      # SSH can't transfer every character
+      IO.puts("answer: " <> Base.encode64(read.(read, "")) <> ".")
+      """)
+
+    [_all, encoded] = Regex.run(~r"answer: (.*)\.", answer)
+    answer = Base.decode64!(encoded)
+    [_all, status] = Regex.run(~r"HTTP/1.1 (\d+)", answer)
+    {String.to_integer(status), answer}
+  end
+
+  defp get_from_network(vm, path) do
     {:ok, _started} = Application.ensure_all_started(:inets)
-    url = ~c"http://127.0.0.1:#{vm.web_port}#{path}"
-    {:ok, {{_version, status, _reason}, _headers, body}} = :httpc.request(url)
-    {status, to_string(body)}
+
+    case :httpc.request(~c"http://127.0.0.1:#{vm.web_port}#{path}") do
+      {:ok, {{_version, status, _reason}, _headers, body}} -> {status, to_string(body)}
+      {:error, reason} -> {:error, reason}
+    end
   end
 end
