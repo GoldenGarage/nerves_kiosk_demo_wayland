@@ -81,12 +81,8 @@ config :mdns_lite,
       protocol: "sftp-ssh",
       transport: "tcp",
       port: 22
-    },
-    %{
-      protocol: "epmd",
-      transport: "tcp",
-      port: 4369
     }
+    # KioskDemo.Distribution adds epmd if it's turned on
   ]
 
 # Import target specific config. This must remain at the bottom

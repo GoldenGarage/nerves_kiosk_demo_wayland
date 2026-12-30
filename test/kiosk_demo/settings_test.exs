@@ -33,13 +33,20 @@ defmodule KioskDemo.SettingsTest do
     assert log =~ "NERVES_KIOSK_PLATFORM"
   end
 
-  test "developer pages" do
-    assert Settings.dev_pages?(%{"kiosk_dev_pages" => " true "})
-    refute Settings.dev_pages?(%{"kiosk_dev_pages" => "false"})
-    assert Settings.dev_pages?(%{"kiosk_dev_pages" => ""}) == Settings.dev_pages?(%{})
+  for {function, key, variable} <- [
+        {:dev_pages?, "kiosk_dev_pages", "NERVES_KIOSK_DEV_PAGES"},
+        {:distribution?, "kiosk_distribution", "NERVES_KIOSK_DISTRIBUTION"}
+      ] do
+    test "#{function} is true, false or the default" do
+      check = fn kv -> apply(Settings, unquote(function), [kv]) end
 
-    log = capture_log(fn -> refute Settings.dev_pages?(%{"kiosk_dev_pages" => "no"}) end)
-    assert log =~ "NERVES_KIOSK_DEV_PAGES"
+      assert check.(%{unquote(key) => " true "})
+      refute check.(%{unquote(key) => "false"})
+      assert check.(%{unquote(key) => ""}) == check.(%{})
+
+      log = capture_log(fn -> refute check.(%{unquote(key) => "no"}) end)
+      assert log =~ unquote(variable)
+    end
   end
 
   for url <- ["example.com", "file:///etc/shadow", "https://", "--help", "ht tp://x"] do

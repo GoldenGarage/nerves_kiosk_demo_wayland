@@ -46,15 +46,8 @@ defmodule KioskDemo.Application do
         # Starts a worker by calling: KioskDemo.Worker.start_link(arg)
         # {KioskDemo.Worker, arg},
         {KioskDemo.UdevdServer, []},
-        {KioskDemo.KioskSupervisor, []},
-        {Task, &start_node/0}
-      ]
-    end
-
-    defp start_node() do
-      {_, 0} = System.cmd("epmd", ~w"-daemon")
-      _ = Node.start(:"kiosk_demo@nerves.local")
-      Node.set_cookie(Application.get_env(:mix_tasks_upload_hotswap, :cookie))
+        {KioskDemo.KioskSupervisor, []}
+      ] ++ KioskDemo.Distribution.child_specs()
     end
   end
 

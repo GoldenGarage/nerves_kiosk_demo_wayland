@@ -13,6 +13,7 @@ defmodule KioskDemo.Settings do
   |                         | `wayland` uses a compositor, which is needed for a mouse.  |
   | `NERVES_KIOSK_PASSWORD` | The password for SSH. It's `kiosk` if nothing was chosen.  |
   | `NERVES_KIOSK_DEV_PAGES` | `true` or `false`, for LiveDashboard and the GPIO page.   |
+  | `NERVES_KIOSK_DISTRIBUTION` | `true` or `false`, for connections from Erlang nodes.  |
   """
 
   alias Nerves.Runtime.KV
@@ -118,9 +119,31 @@ defmodule KioskDemo.Settings do
   """
   @spec dev_pages?(%{optional(String.t()) => String.t()}) :: boolean()
   def dev_pages?(kv \\ KV.get_all()) do
-    case String.trim(kv["kiosk_dev_pages"] || "") do
+    allowed?(kv["kiosk_dev_pages"], :dev_pages, "NERVES_KIOSK_DEV_PAGES")
+  end
+
+  @doc """
+  Check whether other Erlang nodes can connect, which gives them full control.
+
+  If nothing was chosen, it's the value of `config :kiosk_demo, distribution: true`. They can't
+  connect if the setting can't be understood.
+
+  ## Examples
+
+      iex> KioskDemo.Settings.distribution?(%{"kiosk_distribution" => "true"})
+      true
+      iex> KioskDemo.Settings.distribution?(%{"kiosk_distribution" => "false"})
+      false
+  """
+  @spec distribution?(%{optional(String.t()) => String.t()}) :: boolean()
+  def distribution?(kv \\ KV.get_all()) do
+    allowed?(kv["kiosk_distribution"], :distribution, "NERVES_KIOSK_DISTRIBUTION")
+  end
+
+  defp allowed?(value, default_key, variable) do
+    case String.trim(value || "") do
       "" ->
-        Application.get_env(:kiosk_demo, :dev_pages, true)
+        Application.get_env(:kiosk_demo, default_key, true)
 
       "true" ->
         true
@@ -129,7 +152,7 @@ defmodule KioskDemo.Settings do
         false
 
       other ->
-        Logger.error("NERVES_KIOSK_DEV_PAGES isn't true or false: #{inspect(other)}")
+        Logger.error("#{variable} isn't true or false: #{inspect(other)}")
         false
     end
   end
