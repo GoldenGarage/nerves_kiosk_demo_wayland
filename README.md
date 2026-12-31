@@ -39,6 +39,8 @@ It's built in small steps that the original project can take one by one.
 | 1920x1080 on 4K displays | Not tried on a 4K display yet |
 | SSH password chosen when writing the MicroSD card (`NERVES_KIOSK_PASSWORD`) | Works in QEMU and on a Raspberry Pi 400 |
 | SSH key chosen when writing the MicroSD card (`NERVES_KIOSK_SSH_KEY`) | Works in QEMU and on a Raspberry Pi 400 |
+| Time of web pages in the timezone of the computer that wrote the MicroSD card (`NERVES_KIOSK_TIMEZONE`) | Works in QEMU |
+| WiFi connects again after it stopped trying | Works on a Raspberry Pi 400 |
 | Developer pages off, unless they're turned on (`NERVES_KIOSK_DEV_PAGES`) | Works in QEMU and on a Raspberry Pi 400 |
 | No connections from other Erlang nodes, unless they're turned on (`NERVES_KIOSK_DISTRIBUTION`) | Works in QEMU and on a Raspberry Pi 400 |
 | Pages only on the kiosk itself, unless the network is allowed (`NERVES_KIOSK_LAN_ACCESS`) | Works in QEMU and on a Raspberry Pi 400 |
@@ -68,6 +70,9 @@ mix burn
 
 Without `NERVES_KIOSK_URL`, the kiosk shows its own home page, `http://localhost:4000/`. An
 outside page opens as soon as the device can reach it.
+
+Web pages show the time of your computer's timezone. For a kiosk somewhere else, choose another one with
+`export NERVES_KIOSK_TIMEZONE=Europe/Berlin` before `mix burn`. `mix upload` doesn't change it.
 
 For a touchscreen, or a display that nobody touches, `export NERVES_KIOSK_PLATFORM=drm` before
 `mix burn` draws directly to the display. That's faster, but the mouse doesn't work.

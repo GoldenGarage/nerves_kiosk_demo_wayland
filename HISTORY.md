@@ -23,6 +23,43 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Choose the timezone in "mix burn"
+
+**What changed.** `mix burn` writes the timezone of the computer to the MicroSD card, or the one in
+`NERVES_KIOSK_TIMEZONE`. Web pages then show that time.
+
+**Why.** The clock of the screensaver showed the time in UTC.
+
+**How it was checked.** In QEMU, a web page with `America/Los_Angeles` is 8 hours behind UTC in January and 7 in July.
+Burning to an image file wrote the computer's timezone, and stopped when the name had a mistake.
+
+**Good to know.** The device has no timezone files. The browser's library ICU has its own list, so it only needs the name
+in the variable `TZ`. Times in the log and in Elixir are still in UTC. A MicroSD card that was written before this has no
+timezone, and `mix upload` doesn't add one.
+
+**References**
+
+- [ICU: Time zones](https://unicode-org.github.io/icu/userguide/datetime/timezone/): how the browser finds the timezone.
+
+## Connect WiFi again after it stopped trying
+
+**What changed.** `KioskDemo.WiFiReconnector` asks for a new connection when WiFi has had none for about 30 seconds.
+
+**Why.** Sometimes an access point rejects the kiosk. After that, `wpa_supplicant` stayed disconnected and didn't try
+again. Without Ethernet, nobody could reach the kiosk until it was restarted.
+
+**How it was checked.** On a Raspberry Pi 400, WiFi was turned off for three minutes 105 times, with the fix on and off
+alternately. It got stuck four times. With the fix, it came back three of three times after 33 seconds. Without it, it
+was still off after two minutes. In the other cases, the fix made no difference.
+
+**What didn't work.** Short breaks and new settings never caused the problem in 36 tries, so they couldn't show anything.
+
+**Good to know.** It isn't known why the access point rejects the kiosk.
+
+**References**
+
+- [raspberrypi/linux#7823](https://github.com/raspberrypi/linux/issues/7823): a similar problem.
+
 ## Find websites without waiting for other lookups
 
 **What changed.** `KioskDemo.NameServer` answers the browser's questions about names. It works on many at the same
@@ -36,6 +73,9 @@ programs asked again. 509 questions were waiting, and it never caught up.
 **How it was checked.** On a Raspberry Pi 400 with both networks, a lookup takes about 3 ms, and 100 at once take
 0.1 seconds. Three websites load in 0.8 to 3.5 seconds, three times in a row. A test in QEMU looks up 50 names at once,
 with two nameservers that refuse.
+
+It also ran for 9 hours on the Raspberry Pi 400, while each network was turned off for three minutes in every half
+hour. None of 3242 lookups failed, and 99% took less than 0.2 seconds.
 
 **What didn't work.** The first version used Erlang's list of nameservers. It's empty until Erlang looks up a name
 itself. The list from VintageNet is always current.
