@@ -91,8 +91,18 @@ defmodule KioskDemo.DisplayMonitorTest do
   test "stops the process, so that the supervisor restarts Weston", %{tmp_dir: dir} do
     Process.flag(:trap_exit, true)
     {:ok, pid} = DisplayMonitor.start_link(status_dir: dir, interval: 5)
-    Process.sleep(50)
+    wait_until_known(pid, 200)
     set(dir, "HDMI-A-2", "connected", "second")
     assert_receive {:EXIT, ^pid, @different}, 1_000
+  end
+
+  # On a busy computer, the first checks can take longer
+  defp wait_until_known(pid, tries) when tries > 0 do
+    if :sys.get_state(pid).known == %{"HDMI-A-1" => "first"} do
+      :ok
+    else
+      Process.sleep(10)
+      wait_until_known(pid, tries - 1)
+    end
   end
 end
