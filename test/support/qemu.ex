@@ -65,7 +65,14 @@ defmodule KioskDemo.QEMU do
     {:os_pid, os_pid} = Port.info(port, :os_pid)
     vm = %{vm | port: port, os_pid: os_pid}
 
-    wait_until!(vm, "the web server and the network", fn -> ready?(vm) end)
+    try do
+      wait_until!(vm, "the web server and the network", fn -> ready?(vm) end)
+    rescue
+      error ->
+        stop(vm)
+        reraise error, __STACKTRACE__
+    end
+
     vm
   end
 
