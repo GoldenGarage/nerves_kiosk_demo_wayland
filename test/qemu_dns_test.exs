@@ -10,9 +10,9 @@ defmodule KioskDemo.QEMUDNSTest do
   @moduletag :qemu
   @moduletag timeout: 180_000
 
-  # Nothing answers on ports 5301 and 5302. The nameserver on port 5300 knows every name.
-  @code """
-  {:ok, udp} = :gen_udp.open(5300, [:binary, active: false, ip: {127, 0, 0, 1}])
+  # Nothing answers at 127.0.0.2 and 127.0.0.3. The nameserver at 127.0.0.4 knows every name.
+  @code ~S"""
+  {:ok, udp} = :gen_udp.open(53, [:binary, active: false, ip: {127, 0, 0, 4}])
   server = spawn(fn ->
     receive do: (:go -> :ok)
     Stream.repeatedly(fn ->
@@ -27,12 +27,21 @@ defmodule KioskDemo.QEMUDNSTest do
   end)
   :ok = :gen_udp.controlling_process(udp, server)
   send(server, :go)
-  for port <- [5300, 5302, 5301], do: :ok = :inet_db.ins_ns({127, 0, 0, 1}, port)
+  servers = for n <- [53, 2, 3, 4], do: %{address: {127, 0, 0, n}, from: ["eth0"]}
+  PropertyTable.put(VintageNet, ["name_servers"], servers)
   bridge = [nameservers: [{{127, 0, 0, 53}, 53}], timeout: 5000]
   IO.inspect(:inet_res.lookup(~c"website.test", :in, :a, bridge), label: "found")
+
+  # More questions than can be answered one by one in this time
+  lookup = fn n -> :inet_res.lookup(~c"website#{n}.test", :in, :a, bridge) end
+  {time, found} = :timer.tc(fn -> 1..50 |> Task.async_stream(lookup, max_concurrency: 50, timeout: 60_000) |> Enum.count(&(&1 == {:ok, [{192, 0, 2, 1}]})) end)
+  IO.puts("#{found} of 50, fast: #{time < 3_000_000}")
+  {:ok, host} = :inet.gethostname()
+  {:ok, {:hostent, _, _, :inet, 4, [_ | _]}} = :inet_gethost_native.gethostbyname(host ++ ~c".local", :inet)
+  IO.puts("local name found")
   """
 
-  test "mdns_lite asks every nameserver" do
+  test "names are found with every nameserver, many at once, and on the local network" do
     dir = Path.expand("_build/qemu_dns_test")
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
@@ -41,6 +50,9 @@ defmodule KioskDemo.QEMUDNSTest do
     on_exit(fn -> QEMU.stop(vm) end)
     QEMU.wait_until!(vm, "SSH", fn -> QEMU.login?(vm, "kiosk") end, 20)
 
-    assert QEMU.run_code!(vm, @code) =~ "found: [{192, 0, 2, 1}]"
+    output = QEMU.run_code!(vm, @code)
+    assert output =~ "found: [{192, 0, 2, 1}]"
+    assert output =~ "50 of 50, fast: true"
+    assert output =~ "local name found"
   end
 end

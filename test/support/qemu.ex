@@ -210,7 +210,7 @@ defmodule KioskDemo.QEMU do
       run_code!(vm, """
       {:ok, _started} = Application.ensure_all_started(:inets)
       page = :httpc.request(:get, {~c"http://127.0.0.1:4000/", []}, [timeout: 5000], [])
-      network? = :inet_db.res_option(:nameservers) != []
+      network? = Enum.any?(VintageNet.get(["name_servers"], []), &(&1.from != [:global]))
       IO.inspect(match?({:ok, _}, page) and network?, label: "ready")
       """) =~ "ready: true"
   end
