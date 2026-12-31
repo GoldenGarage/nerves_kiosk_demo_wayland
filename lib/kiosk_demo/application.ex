@@ -34,6 +34,11 @@ defmodule KioskDemo.Application do
       ]
     end
   else
+    # Erlang's own list is empty until Erlang looks up a name
+    defp nameservers() do
+      for %{address: address} <- VintageNet.get(["name_servers"], []), do: {address, 53}
+    end
+
     defp children() do
       :ok = KioskDemo.LogFilter.install()
 
@@ -46,6 +51,7 @@ defmodule KioskDemo.Application do
         # Children for all targets except host
         # Starts a worker by calling: KioskDemo.Worker.start_link(arg)
         # {KioskDemo.Worker, arg},
+        {KioskDemo.NameServer, local: &MdnsLite.query/1, nameservers: &nameservers/0},
         {KioskDemo.UdevdServer, []},
         {KioskDemo.KioskSupervisor, []}
       ] ++ KioskDemo.Distribution.child_specs()

@@ -55,7 +55,7 @@ config :nerves_ssh,
 # Common VintageNet configuration
 #
 # regulatory_domain - 00 (global), change to "US", etc.
-# additional_name_servers - Set to try mdns_lite's DNS bridge first
+# additional_name_servers - Set to ask KioskDemo.NameServer first
 config :vintage_net,
   regulatory_domain: "00",
   additional_name_servers: [{127, 0, 0, 53}]
@@ -71,10 +71,8 @@ config :mdns_lite,
 
   hosts: [:hostname, "nerves"],
   ttl: 120,
-  dns_bridge_enabled: true,
-  dns_bridge_ip: {127, 0, 0, 53},
-  dns_bridge_port: 53,
-  dns_bridge_recursive: true,
+  # KioskDemo.NameServer answers instead, because the bridge is too slow for a browser
+  dns_bridge_enabled: false,
   ipv4_only: false,
   # Advertise the following services over mDNS.
   services: [
