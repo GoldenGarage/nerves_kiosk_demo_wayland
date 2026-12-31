@@ -23,6 +23,32 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Find websites without waiting for other lookups
+
+**What changed.** `KioskDemo.NameServer` answers the browser's questions about names. It works on many at the same
+time, asks all nameservers at once, and only asks the local network about `.local` names. The DNS bridge of
+`mdns_lite` is turned off.
+
+**Why.** With WiFi and Ethernet connected, websites took 17 to 28 seconds to load, or didn't load. The bridge
+answers one question at a time, and asks the local network first, which takes half a second. When it was too slow,
+programs asked again. 509 questions were waiting, and it never caught up.
+
+**How it was checked.** On a Raspberry Pi 400 with both networks, a lookup takes about 3 ms, and 100 at once take
+0.1 seconds. Three websites load in 0.8 to 3.5 seconds, three times in a row. A test in QEMU looks up 50 names at once,
+with two nameservers that refuse.
+
+**What didn't work.** The first version used Erlang's list of nameservers. It's empty until Erlang looks up a name
+itself. The list from VintageNet is always current.
+
+**Good to know.** Every nameserver gets every question, also those of the other network. If one says that a name
+doesn't exist, the others have 0.2 seconds to know better.
+
+**References**
+
+- [MdnsLite.DNSBridge](https://mdns-lite.hexdocs.pm/MdnsLite.DNSBridge.html): what was used before.
+- [resolv.conf](https://man7.org/linux/man-pages/man5/resolv.conf.5.html): how the C library asks, and when it asks
+  again.
+
 ## Free a page's memory when the kiosk leaves it
 
 **What changed.** The browser doesn't keep previous pages in memory anymore. `--enable-page-cache=false`
