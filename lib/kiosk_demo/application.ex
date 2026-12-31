@@ -49,6 +49,7 @@ defmodule KioskDemo.Application do
 
       [
         # Children for all targets except host
+        KioskDemo.WiFiReconnector,
         # Starts a worker by calling: KioskDemo.Worker.start_link(arg)
         # {KioskDemo.Worker, arg},
         {KioskDemo.NameServer, local: &MdnsLite.query/1, nameservers: &nameservers/0},
