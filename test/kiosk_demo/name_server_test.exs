@@ -52,11 +52,19 @@ defmodule KioskDemo.NameServerTest do
   # A port that refuses, because nothing listens there
   defp refusing(), do: {@localhost, free_port()}
 
+  # The server needs the port for UDP and TCP. The system gives ports from 32768 to connections of
+  # other tests, so this only looks below.
   defp free_port() do
-    {:ok, udp} = :gen_udp.open(0, ip: @localhost)
-    {:ok, port} = :inet.port(udp)
-    :ok = :gen_udp.close(udp)
-    port
+    port = Enum.random(20_000..32_000)
+
+    with {:ok, udp} <- :gen_udp.open(port, ip: @localhost),
+         :ok <- :gen_udp.close(udp),
+         {:ok, tcp} <- :gen_tcp.listen(port, ip: @localhost),
+         :ok <- :gen_tcp.close(tcp) do
+      port
+    else
+      {:error, _reason} -> free_port()
+    end
   end
 
   defp start(nameservers, local \\ fn _question -> %{answer: [], additional: []} end) do
