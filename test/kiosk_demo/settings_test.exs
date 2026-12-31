@@ -60,4 +60,19 @@ defmodule KioskDemo.SettingsTest do
       assert log =~ "NERVES_KIOSK_URL"
     end
   end
+
+  test "refuses a timezone that isn't a name" do
+    for name <- ["Los Angeles", "/etc/passwd", "America/", "-08:00", "UTC\nX=1"] do
+      log =
+        capture_log(fn ->
+          assert Settings.timezone(%{"kiosk_timezone" => name}) == nil
+        end)
+
+      assert log =~ "NERVES_KIOSK_TIMEZONE"
+    end
+
+    for name <- ["UTC", "Etc/GMT+8", "America/Argentina/Buenos_Aires", "America/Port-au-Prince"] do
+      assert Settings.timezone(%{"kiosk_timezone" => name}) == name
+    end
+  end
 end

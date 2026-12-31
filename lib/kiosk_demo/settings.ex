@@ -16,6 +16,8 @@ defmodule KioskDemo.Settings do
   | `NERVES_KIOSK_DEV_PAGES` | `true` or `false`, for LiveDashboard and the GPIO page.   |
   | `NERVES_KIOSK_DISTRIBUTION` | `true` or `false`, for connections from Erlang nodes.  |
   | `NERVES_KIOSK_LAN_ACCESS` | `true` or `false`, for opening the pages from the network. |
+  | `NERVES_KIOSK_TIMEZONE` | For the time on web pages, such as `America/Los_Angeles`.  |
+  |                         | `mix burn` sets the one of the computer if it's missing.   |
   """
 
   alias Nerves.Runtime.KV
@@ -189,6 +191,39 @@ defmodule KioskDemo.Settings do
   def lan_access?(kv \\ KV.get_all()) do
     allowed?(kv["kiosk_lan_access"], :lan_access, "NERVES_KIOSK_LAN_ACCESS")
   end
+
+  @doc """
+  Return the name of the timezone for web pages, or `nil` for UTC.
+
+  ## Examples
+
+      iex> KioskDemo.Settings.timezone(%{"kiosk_timezone" => "America/Los_Angeles"})
+      "America/Los_Angeles"
+      iex> KioskDemo.Settings.timezone(%{})
+      nil
+  """
+  @spec timezone(%{optional(String.t()) => String.t()}) :: String.t() | nil
+  def timezone(kv \\ KV.get_all()) do
+    name = String.trim(kv["kiosk_timezone"] || "")
+
+    cond do
+      name == "" ->
+        nil
+
+      timezone_name?(name) ->
+        name
+
+      true ->
+        Logger.error("NERVES_KIOSK_TIMEZONE isn't the name of a timezone: #{inspect(name)}")
+        nil
+    end
+  end
+
+  @doc """
+  Check that a text looks like the name of a timezone. It doesn't check that the timezone exists.
+  """
+  @spec timezone_name?(String.t()) :: boolean()
+  def timezone_name?(name), do: name =~ ~r/\A[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+)*\z/
 
   defp allowed?(value, default_key, variable) do
     case String.trim(value || "") do

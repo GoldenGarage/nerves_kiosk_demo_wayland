@@ -50,7 +50,7 @@ defmodule KioskDemo.MixProject do
   defp elixirc_paths(_), do: ["lib"]
 
   def aliases() do
-    [] ++ phoenix_aliases()
+    [burn: ["kiosk.timezone", "burn"]] ++ phoenix_aliases()
   end
 
   # Run "mix help deps" to learn about dependencies.
@@ -98,6 +98,7 @@ defmodule KioskDemo.MixProject do
     [
       flags: [:missing_return, :extra_return, :unmatched_returns, :error_handling, :underspecs],
       list_unused_filters: true,
+      plt_add_apps: [:mix],
       plt_file: {:no_warn, "_build/plts/dialyzer.plt"}
     ]
   end

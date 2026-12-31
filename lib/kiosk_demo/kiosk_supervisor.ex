@@ -131,7 +131,7 @@ defmodule KioskDemo.KioskSupervisor do
       [
         {"XDG_RUNTIME_DIR", @runtime_dir},
         {"DBUS_SESSION_BUS_ADDRESS", @dbus_session_bus_address}
-      ] ++ env ++ browser_fix() ++ Myelin.browser_env()
+      ] ++ env ++ timezone() ++ browser_fix() ++ Myelin.browser_env()
 
     daemon(:cog, "cog", args ++ @cog_options ++ Myelin.browser_args(),
       env: env,
@@ -170,6 +170,14 @@ defmodule KioskDemo.KioskSupervisor do
   defp configure_dbus_session_bus() do
     System.put_env("DBUS_SESSION_BUS_ADDRESS", @dbus_session_bus_address)
     Application.put_env(:dbus, :external_cookie, external_auth_cookie())
+  end
+
+  # The browser has its own list of timezones, and only needs the name
+  defp timezone() do
+    case Settings.timezone() do
+      nil -> []
+      name -> [{"TZ", name}]
+    end
   end
 
   defp external_auth_cookie() do
