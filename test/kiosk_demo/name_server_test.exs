@@ -5,13 +5,15 @@ defmodule KioskDemo.NameServerTest do
 
   @localhost {127, 0, 0, 1}
 
-  # A nameserver that answers every question with `reply`: an address, a result code, or nothing
-  defp nameserver(reply, delay \\ 0) do
-    {:ok, udp} = :gen_udp.open(0, [:binary, ip: @localhost, active: false])
+  # A nameserver that answers every question with `reply`: an address, a result code, a function
+  # that makes a list of packets, or nothing
+  defp nameserver(reply, delay \\ 0, ip \\ @localhost) do
+    family = if tuple_size(ip) == 4, do: :inet, else: :inet6
+    {:ok, udp} = :gen_udp.open(0, [:binary, family, ip: ip, active: false])
     {:ok, port} = :inet.port(udp)
     pid = start_supervised!({Task, fn -> serve(udp, reply, delay) end}, id: port)
     :ok = :gen_udp.controlling_process(udp, pid)
-    {@localhost, port}
+    {ip, port}
   end
 
   defp serve(udp, reply, delay) do
@@ -19,7 +21,7 @@ defmodule KioskDemo.NameServerTest do
       {:ok, {ip, port, packet}} ->
         spawn_link(fn ->
           Process.sleep(delay)
-          if reply != nil, do: :gen_udp.send(udp, ip, port, encode(packet, reply))
+          for answer <- answers(packet, reply), do: :gen_udp.send(udp, ip, port, answer)
         end)
 
         serve(udp, reply, delay)
@@ -28,6 +30,10 @@ defmodule KioskDemo.NameServerTest do
         serve(udp, reply, delay)
     end
   end
+
+  defp answers(_packet, nil), do: []
+  defp answers(packet, reply) when is_function(reply), do: reply.(packet)
+  defp answers(packet, reply), do: [encode(packet, reply)]
 
   defp encode(packet, reply) do
     {:ok, message} = :inet_dns.decode(packet)
@@ -172,11 +178,125 @@ defmodule KioskDemo.NameServerTest do
     assert {[{192, 0, 2, 1}], _time} = resolve(server, ~c"website.test", usevc: true)
   end
 
-  @tag :capture_log
-  test "keeps working after a packet that isn't a question" do
-    {_ip, port} = server = start([nameserver({192, 0, 2, 1})])
-    {:ok, udp} = :gen_udp.open(0, [:binary])
-    for packet <- ["", "x", <<0::96>>], do: :gen_udp.send(udp, @localhost, port, packet)
+  test "a nameserver with an address wins over one that knows the name without an address" do
+    server = start([nameserver(0), nameserver({192, 0, 2, 1}, 50)])
     assert {[{192, 0, 2, 1}], _time} = resolve(server, ~c"website.test")
+  end
+
+  test "says that there's no address if a nameserver knows the name, whatever others say" do
+    server = start([nameserver(0), nameserver(3, 30), nameserver(5)])
+    assert {[], time} = resolve(server, ~c"website.test")
+    assert time < 1_000
+  end
+
+  test "passes on that an answer was cut off, so that the program asks with TCP" do
+    cut = fn <<id::16, _::16, rest::binary>> -> [<<id::16, 0x8380::16, rest::binary>>] end
+    {_ip, port} = start([nameserver(cut), nameserver(3)])
+    assert <<_::16, 0x8380::16, _::binary>> = ask(port, question(1))
+  end
+
+  test "waits for the right answer after invalid and forged ones" do
+    forged = fn <<id::16, rest::binary>> = packet ->
+      ["", "x", packet, <<id + 1::16, rest::binary>>, encode(packet, {192, 0, 2, 1})]
+    end
+
+    assert {[{192, 0, 2, 1}], _time} = resolve(start([nameserver(forged)]), ~c"website.test")
+  end
+
+  test "asks nameservers with IPv6 addresses" do
+    server = start([nameserver({192, 0, 2, 1}, 0, {0, 0, 0, 0, 0, 0, 0, 1})])
+    assert {[{192, 0, 2, 1}], _time} = resolve(server, ~c"website.test")
+  end
+
+  test "answers two questions of one TCP connection" do
+    {_ip, port} = start([])
+    {:ok, tcp} = :gen_tcp.connect(@localhost, port, [:binary, active: false, packet: 2])
+    for id <- [1, 2], do: :ok = :gen_tcp.send(tcp, question(id))
+    assert {:ok, <<1::16, 1::1, _::11, 2::4, _::binary>>} = :gen_tcp.recv(tcp, 0, 2_000)
+    assert {:ok, <<2::16, 1::1, _::11, 2::4, _::binary>>} = :gen_tcp.recv(tcp, 0, 2_000)
+  end
+
+  test "reports an error right away if there are too many questions, and works again later" do
+    {_ip, port} = start([nameserver(nil)])
+
+    for id <- 1..200, do: spawn_link(fn -> ask(port, question(id)) end)
+    Process.sleep(300)
+
+    {time, answer} = :timer.tc(fn -> ask(port, question(999)) end, :millisecond)
+    assert <<999::16, 1::1, _::11, 2::4, _::binary>> = answer
+    assert time < 500
+    {:ok, tcp} = :gen_tcp.connect(@localhost, port, [:binary, active: false, packet: 2])
+    assert {:error, :closed} = :gen_tcp.recv(tcp, 0, 1_000)
+
+    Process.sleep(4_000)
+    assert Task.Supervisor.children(tasks(port)) == []
+  end
+
+  @tag :capture_log
+  test "opens its sockets again when they were closed" do
+    {_ip, port} = server = start([nameserver({192, 0, 2, 1})])
+
+    closed =
+      for socket <- Port.list(),
+          {:ok, {@localhost, ^port}} <- [:inet.sockname(socket)],
+          Port.info(socket, :name) in [{:name, ~c"udp_inet"}, {:name, ~c"tcp_inet"}],
+          do: Port.close(socket)
+
+    assert length(closed) == 2
+    Process.sleep(1_200)
+    assert {[{192, 0, 2, 1}], _time} = resolve(server, ~c"website.test")
+    wait_until_open(port, 100)
+  end
+
+  @tag :capture_log
+  test "waits for a port that's in use, without crashing" do
+    port = free_port()
+    {:ok, udp} = :gen_udp.open(port, ip: @localhost)
+    {:ok, tcp} = :gen_tcp.listen(port, ip: @localhost)
+    parent = start_supervised!(server_spec(port, [nameserver({192, 0, 2, 1})]))
+    workers = Supervisor.which_children(parent)
+    Process.sleep(2_500)
+    assert Supervisor.which_children(parent) == workers
+
+    :gen_udp.close(udp)
+    :gen_tcp.close(tcp)
+    Process.sleep(1_200)
+    assert {[{192, 0, 2, 1}], _time} = resolve({@localhost, port}, ~c"website.test")
+    wait_until_open(port, 100)
+  end
+
+  test "answers a question that it can't read with an error, and an answer not at all" do
+    {_ip, port} = server = start([nameserver({192, 0, 2, 1})])
+    {:ok, udp} = :gen_udp.open(0, [:binary, active: false])
+
+    for packet <- ["", "x", <<7::16, 1::1, 0::79>>],
+        do: :gen_udp.send(udp, @localhost, port, packet)
+
+    assert {:error, :timeout} = :gen_udp.recv(udp, 0, 300)
+
+    assert <<7::16, 1::1, _::11, 1::4, _::binary>> = ask(port, <<7::16, 0::80>>)
+    assert <<7::16, 1::1, _::11, 1::4, _::binary>> = ask(port, <<7::16, 0::16, 9::16, 0::48>>)
+    assert {[{192, 0, 2, 1}], _time} = resolve(server, ~c"website.test")
+  end
+
+  defp question(id) do
+    header = :inet_dns.make_header(id: id, rd: true)
+    question = :inet_dns.make_dns_query(domain: ~c"website.test", type: :a, class: :in)
+    :inet_dns.encode(:inet_dns.make_msg(header: header, qdlist: [question]))
+  end
+
+  defp ask(port, packet) do
+    {:ok, udp} = :gen_udp.open(0, [:binary, active: false])
+    :ok = :gen_udp.send(udp, @localhost, port, packet)
+    {:ok, {_ip, _port, answer}} = :gen_udp.recv(udp, 0, 6_000)
+    :ok = :gen_udp.close(udp)
+    answer
+  end
+
+  defp tasks(port), do: :"#{NameServer}.Tasks#{port}"
+
+  defp server_spec(port, nameservers) do
+    local = fn _question -> %{answer: [], additional: []} end
+    {NameServer, ip: @localhost, port: port, nameservers: fn -> nameservers end, local: local}
   end
 end
