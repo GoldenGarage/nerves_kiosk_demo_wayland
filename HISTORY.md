@@ -23,6 +23,27 @@ The titles below are the titles of the commits. To find one:
 git log --oneline --grep='Fix script injection'
 ```
 
+## Only tell trusted pages about the screensaver
+
+**What changed.** The screensaver, and other scripts of Myelin, only send their events to pages in Myelin's
+`trusted_origins`. That's the kiosk's own address. The scripts can still tell each other on any page.
+
+**Why.** Myelin sends these events to the server of every page that uses LiveView. A LiveView that doesn't know them
+crashes. Livebook did, each time the screensaver started or stopped.
+
+**How it was checked.** In QEMU, a trusted page gets the event of the screensaver. A page that isn't trusted doesn't, and
+the screensaver still appears there. Without the fix, both pages get it.
+
+**What didn't work.** Myelin has no setting for this, and the function that sends the events is compiled into its library.
+
+**Good to know.** The browser gets copies of Myelin's scripts in `/run/myelin` with one more line. They're made each time
+the browser starts, so a new version of Myelin or a script in `extra_dirs` is used as before. If Myelin fixes this, the
+commit can be reverted.
+
+**References**
+
+- [Myelin: Talking to a LiveView](https://hexdocs.pm/myelin/readme.html#talking-to-a-liveview)
+
 ## Choose the timezone in "mix burn"
 
 **What changed.** `mix burn` writes the timezone of the computer to the MicroSD card, or the one in
