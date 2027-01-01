@@ -13,6 +13,7 @@ defmodule KioskDemo.KioskSupervisor do
 
   alias KioskDemo.Display
   alias KioskDemo.DisplayMonitor
+  alias KioskDemo.MyelinScripts
   alias KioskDemo.Resolution
   alias KioskDemo.Settings
   alias KioskDemo.WestonConfig
@@ -31,6 +32,7 @@ defmodule KioskDemo.KioskSupervisor do
   # Displays with more pixels use a lower resolution, usually 1920x1080
   @max_resolution {1920, 1200}
   @weston_config Path.join(@runtime_dir, "weston.ini")
+  @myelin_scripts Path.join(@runtime_dir, "myelin")
   @wayland_socket Path.join(@runtime_dir, @wayland_display)
   @drm_dir "/dev/dri"
   @drm_card_pattern ~r/^card[0-9]$/
@@ -131,12 +133,13 @@ defmodule KioskDemo.KioskSupervisor do
       [
         {"XDG_RUNTIME_DIR", @runtime_dir},
         {"DBUS_SESSION_BUS_ADDRESS", @dbus_session_bus_address}
-      ] ++ env ++ timezone() ++ browser_fix() ++ Myelin.browser_env()
+      ] ++ env ++ timezone() ++ browser_fix() ++ Myelin.browser_env(extra: [@myelin_scripts])
 
     daemon(:cog, "cog", args ++ @cog_options ++ Myelin.browser_args(),
       env: env,
       wait_for: fn ->
         Process.sleep(@restart_delay)
+        MyelinScripts.copy!(@myelin_scripts)
         wait_for_card()
         wait_for_path(@dbus_socket_path)
         wait_for_display.()

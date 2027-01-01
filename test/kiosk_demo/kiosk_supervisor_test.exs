@@ -25,6 +25,11 @@ defmodule KioskDemo.KioskSupervisorTest do
     end
   end
 
+  test "Cog uses the copies of Myelin's scripts" do
+    {:cog, "cog", _args, env} = :drm |> programs() |> List.keyfind(:cog, 0)
+    assert String.ends_with?(env["MYELIN_PATH"], ":/run/myelin")
+  end
+
   test "Cog is a client of Weston with wayland" do
     assert [{:weston, "weston", weston_args, weston_env}, {:dbus, _, _, _}, {:cog, _, args, env}] =
              programs(:wayland)
